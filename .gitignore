@@ -21,6 +21,7 @@ secrets/
 # nuXmv output and the temporary model+property files the Makefile builds
 traces/*.out
 traces/*.smv
+traces/replay/*.tmp
 
 # Model checker binaries and archives are not redistributable
 /nuXmv
@@ -47,3 +48,22 @@ docs/proposal/*.nav
 docs/proposal/*.snm
 docs/proposal/*.toc
 docs/proposal/*.vrb
+docs/poster/*.aux
+docs/poster/*.log
+docs/poster/*.out
+docs/poster/*.synctex.gz
+docs/poster/*.fls
+docs/poster/*.fdb_latexmk
+docs/milestone/*.aux
+docs/milestone/*.log
+docs/milestone/*.out
+docs/milestone/*.synctex.gz
+docs/milestone/*.nav
+docs/milestone/*.snm
+docs/milestone/*.toc
+docs/milestone/*.vrb
+docs/milestone/*.fls
+docs/milestone/*.fdb_latexmk
+
+# Temporary folder of make replay-mcp (deleted at the end of each run)
+.replay_mcp_tmp/

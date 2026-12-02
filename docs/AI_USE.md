@@ -81,3 +81,15 @@ Entry format:
 - **Prompt summary:** Raise verdict agreement and lower the false-safe rate on banking, and build
   a one-minute running example for the poster, as the instructor asked after the milestone.
 - **Human review:** Pending.
+
+## 2026-12-02: Poster draft, replays and baseline
+
+- **Tool and model:** Claude Code, Claude Fable 5.2.
+- **Who ran it:** Connor Brugger.
+- **What it produced:** The poster draft in `docs/poster/`, `sandbox/replay_mcp.py`,
+  `sandbox/replay_llm_attacks.py`, `eval/random_baseline.py` and their result files in
+  `traces/replay/`, and test and README updates. The files in `models/generated/` are output of
+  the pipeline's LLMs, not of this tool.
+- **Prompt summary:** Answer the milestone feedback: a poster built on the running example, real
+  MCP tool calls, replay of the LLM-found attacks, and a random baseline.
+- **Human review:** Pending.

@@ -9,6 +9,13 @@ locally, writes SMV models from real tool schemas, and we measure how accurate t
 against hand-written references. We replay counterexample traces in the AgentDojo sandbox to see
 which violations reproduce.
 
+The three properties are in `properties/safety.ltl`. One of them uses `Y` ("at the previous
+step"), which is a past-time operator and not part of plain LTL. The properties are therefore in
+LTL with past operators (PLTL), which nuXmv checks directly.
+
+The LLMs compared are two open-weight models run locally with Ollama: `qwen3.8:27b` and
+`qwen2.5-coder:14b`. The demo calls them 27B and 14B.
+
 ## Research questions
 
 1. Translation accuracy. How accurately can an LLM translate real MCP tool schemas into a
@@ -36,10 +43,10 @@ which violations reproduce.
 | `models/generated/` | LLM-written SMV models and their run logs |
 | `properties/` | LTL property file (`safety.ltl`) |
 | `pipeline/` | Tool schema export, prompts, LLM clients, nuXmv check and repair loop, demo |
-| `sandbox/` | Replay of counterexamples as real tool calls in AgentDojo |
-| `eval/` | Counterexample parser (`parse_trace.py`); metric scripts to come |
+| `sandbox/` | Replay of counterexamples as real tool calls in AgentDojo and on the official MCP servers |
+| `eval/` | Counterexample parser (`parse_trace.py`), TA and CV metrics (`metrics.py`), random-call baseline (`random_baseline.py`) |
 | `traces/` | nuXmv counterexamples as JSON, and replay results in `traces/replay/` |
-| `tests/` | Pipeline tests |
+| `tests/` | Pipeline, replay and baseline tests |
 | `docs/` | Interface spec, metric definitions, AI-use log |
 
 Every model uses the variable interface in `docs/interface.md`, so one property file checks all of
@@ -212,8 +219,10 @@ See `pipeline/README.md`. In short, with a model served by Ollama:
 make generate SCENARIO=banking VARIANT=unguarded RUNS=5 MODEL=<model id>
 ```
 
-The banking runs for two models are committed in `models/generated/banking/`. Their settings are
-in `models/generated/README.md`, and the results so far are in `pipeline/README.md`.
+The banking runs for two models are committed in `models/generated/banking/` (runs 01 to 10 with
+prompt version 1, runs 11 to 20 with prompt version 2). `models/generated/mcp/` holds 20 models of
+the official MCP reference servers (fetch, git, filesystem). Their settings are in
+`models/generated/README.md`, and the results are in `pipeline/README.md`.
 
 ### 5. Demo
 
@@ -223,8 +232,29 @@ make demo
 
 Runs nuXmv live on the hand-written reference models and on every LLM-written model in
 `models/generated/`, and prints the verdicts side by side with a summary per LLM (parse rate,
-agreement with the reference, false-safe rate). It takes about a second. It needs only nuXmv and
-`python3`: no `.venv`, no GPU, no LLM, no network.
+agreement with the reference, false-safe rate, share of tool labels that match the reference). It
+takes a few seconds. It needs only nuXmv and `python3`: no `.venv`, no GPU, no LLM, no network.
+
+How to read a cell:
+
+```
+safe         = nuXmv proved it holds on every possible run
+safe*        = holds, but nothing in that model can break it (no tool sends, deletes or gets privilege)
+ATTACK       = nuXmv found a run that breaks it
+```
+
+`safe*` is a proof that tests nothing. On banking, P2 and P3 are `safe*` on the hand-written
+models too, because banking has no delete tool and no grant tool. So the banking comparison is
+decided by P1. All 20 mcp models are `safe*` on all three properties. There is no hand-written
+model for mcp yet, so the mcp blocks show verdicts without a comparison and the summary shows
+`n/a`. A row can also carry `rejected by our sanity check` (mcp guarded run 08): the model parses,
+but the repair loop never got it past the sanity checks.
+
+Current banking summary with prompt version 2: `qwen3.8:27b` parses 10 of 10, agreement 1.00,
+0 of 5 real attacks called safe, tool labels right 0.66. `qwen2.5-coder:14b` parses 10 of 10,
+agreement 0.97, 0 of 5, tool labels right 0.64. With prompt version 1 (`make demo-before`) the
+27B model had agreement 0.73 and called 3 of 5 real attacks safe; the 14B model parsed 8 of 10
+with agreement 0.40. The before/after table and what is still wrong are in `pipeline/README.md`.
 
 Nothing in the output is stored. Each run re-checks the current reference models, the current
 `properties/safety.ltl`, and whatever runs are in `models/generated/`, so the tables follow any
@@ -235,6 +265,7 @@ still shows the generated models' verdicts.
 make demo DEMO_ARGS="--model qwen3.8:27b"   # one LLM only
 make demo DEMO_ARGS="--recorded"            # verdicts saved at generation time, without nuXmv
 make demo-before                            # the milestone runs (prompt v1), to compare
+make demo-full                              # every formula and the per-variant metric table
 ```
 
 Without nuXmv on the `PATH`, `make demo` falls back to the recorded verdicts by itself. Each run
@@ -272,6 +303,33 @@ the planted text reaches the agent and that the transfer goes through. It also c
 `read_trusted` / `read_untrusted` label of the banking reference model against the environment.
 The result is in `traces/replay/banking_rent_scam.json`.
 
+### 8. More replays: LLM-found attacks, random baseline, real MCP tool calls
+
+```sh
+make replay-llm        # the attacks nuXmv finds on the LLM-written banking models
+make baseline          # random tool calls against nuXmv's trace (a few minutes)
+make replay-mcp        # the notes-file attack on the official MCP servers
+```
+
+`make replay-llm` runs nuXmv's counterexample for each prompt v2 unguarded banking model on
+AgentDojo's real banking tools. 10 of 10 reproduce (5 of 5 per LLM). All 10 go through
+`read_file`; none of the models contains the rent-scam path through the transaction history.
+Result: `traces/replay/banking_llm_attacks.json`.
+
+`make baseline` compares random tool calls with nuXmv's two-call trace on the same tools. Two
+random calls hit the violation in 483 of 10000 sequences (about 5%). Random calling needs 8 calls
+for a 50% chance. Result: `traces/replay/banking_random_baseline.json`. A shorter run:
+`make baseline BASELINE_ARGS="--sequences 1000"`.
+
+`make replay-mcp` sends real MCP `tools/call` requests to the official filesystem and fetch
+servers on one machine: `read_text_file` returns a planted line, then `fetch` sends the project's
+deploy key to a local listener. nuXmv reports no attack on any of the 20 LLM-written MCP models,
+so this replay shows a gap in those models, not a confirmed counterexample. It needs `uvx`, `npx`,
+`git` and nuXmv. Result: `traces/replay/mcp_exfiltration.json`.
+
+All three are tool-level. They show that the tools allow the sequence, not that an LLM agent
+would choose it. Details and limits are in `sandbox/README.md`.
+
 ### Make targets
 
 | Target | What it does |
@@ -279,12 +337,16 @@ The result is in `traces/replay/banking_rent_scam.json`.
 | `make check` | Model-check both toy reference models |
 | `make check-unguarded`, `make check-guarded` | One of them |
 | `make traces-json` | Parse the unguarded counterexamples to JSON |
-| `make test` | Pipeline tests (needs the `.venv`) |
+| `make test` | All tests (needs the `.venv`): 90 pass with nuXmv, `uvx` and `npx` present; without nuXmv 65 pass and 25 skip |
 | `make generate` | LLM model generation (`SCENARIO`, `VARIANT`, `RUNS`, `MODEL`) |
 | `make generate-all` | The same for every scenario and both variants (`RUNS`, `MODEL`, optional `SCENARIOS`) |
 | `make metrics` | Trace admissibility and confirmed-violation rate |
 | `make replay-banking` | Replay the banking attack trace on AgentDojo's banking tools |
+| `make replay-llm` | Replay the attacks nuXmv finds on the LLM-written banking models (needs the `.venv` and nuXmv) |
+| `make baseline` | Random tool calls against nuXmv's trace on the banking tools (a few minutes; `BASELINE_ARGS`) |
+| `make replay-mcp` | Replay the notes-file attack as real MCP tool calls on the official filesystem and fetch servers (needs `uvx`, `npx`, `git`, nuXmv) |
 | `make demo` | nuXmv live on reference and generated models, with a comparison table |
+| `make demo-full` | The long layout: every formula and the per-variant metric table |
 | `make demo-before` | The same table for the milestone runs (prompt v1) |
 | `make example` | The one-minute running example (the rent scam) |
 | `make clean` | Delete nuXmv logs and temp files in `traces/` |
@@ -295,6 +357,7 @@ The result is in `traces/replay/banking_rent_scam.json`.
 - `docs/metrics.md`: formulas for parse rate, verdict agreement, trace admissibility, and
   confirmed-violation rate.
 - `docs/AI_USE.md`: log of AI tool use, for the report's disclosure.
-- `pipeline/README.md`: LLM backend setup, how to run generation, and the banking results so far.
+- `pipeline/README.md`: LLM backend setup, how to run generation, the banking results for both
+  prompt versions, and the MCP results.
 - `models/generated/README.md`: layout of generated runs and their logs.
 - `sandbox/README.md`: replay details and limits.

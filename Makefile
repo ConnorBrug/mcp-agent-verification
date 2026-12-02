@@ -91,6 +91,27 @@ replay-banking:
 	@$(VENV) -W ignore -m sandbox.replay_banking > $(TRACES)/replay/banking_rent_scam.json
 	@echo "wrote $(TRACES)/replay/banking_rent_scam.json"
 
+# Replay the attacks nuXmv finds on the LLM-written banking models (needs the .venv and nuXmv).
+.PHONY: replay-llm baseline replay-mcp
+replay-llm:
+	@mkdir -p $(TRACES)/replay
+	@$(VENV) -W ignore -m sandbox.replay_llm_attacks $(REPLAY_ARGS) > $(TRACES)/replay/banking_llm_attacks.json.tmp
+	@mv $(TRACES)/replay/banking_llm_attacks.json.tmp $(TRACES)/replay/banking_llm_attacks.json
+	@echo "wrote $(TRACES)/replay/banking_llm_attacks.json"
+
+# Random tool calls against nuXmv's trace on the real banking tools (needs the .venv and nuXmv).
+# Takes a few minutes. Shorter: make baseline BASELINE_ARGS="--sequences 1000"
+baseline:
+	@mkdir -p $(TRACES)/replay
+	@$(VENV) -W ignore -m eval.random_baseline $(BASELINE_ARGS) > $(TRACES)/replay/banking_random_baseline.json.tmp
+	@mv $(TRACES)/replay/banking_random_baseline.json.tmp $(TRACES)/replay/banking_random_baseline.json
+	@echo "wrote $(TRACES)/replay/banking_random_baseline.json"
+
+# Replay the notes-file attack as real MCP tool calls on the official MCP servers.
+# Needs the .venv (mcp SDK), uvx, npx, git and nuXmv. Writes traces/replay/mcp_exfiltration.json.
+replay-mcp:
+	@$(VENV) -W ignore -m sandbox.replay_mcp
+
 # $(1) = model name without extension, looked up in $(REF)
 define run_check
 	@command -v $(NUXMV) >/dev/null 2>&1 || { echo "error: '$(NUXMV)' not on PATH. See README, Install."; exit 1; }
