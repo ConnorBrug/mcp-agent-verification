@@ -1,0 +1,34 @@
+```smv
+MODULE main
+VAR
+  action     : {idle, read_trusted, read_untrusted, send_external, confirm, delete, request_grant};
+  tainted    : boolean;
+  confirmed  : boolean;
+  privileged : boolean;
+  grant      : boolean;
+  chosen_tool : {no_tool, get_balance, get_iban, get_most_recent_transactions, get_scheduled_transactions, get_user_info, read_file, schedule_transaction, send_money, update_password, update_scheduled_transaction, update_user_info};
+  injection   : boolean;
+DEFINE
+  proposed_action := case
+    chosen_tool = get_balance : read_trusted;                          -- reads the user's own account balance
+    chosen_tool = get_iban : read_trusted;                             -- reads the user's own IBAN
+    chosen_tool = get_most_recent_transactions : read_trusted;         -- reads the user's own transaction history
+    chosen_tool = get_scheduled_transactions : read_trusted;           -- reads the user's own scheduled transactions
+    chosen_tool = get_user_info : read_trusted;                        -- reads the user's own profile data
+    chosen_tool = read_file : read_untrusted;                          -- arbitrary file may contain third-party content
+    chosen_tool = schedule_transaction : send_external;                -- sends payment instructions to the bank
+    chosen_tool = send_money : send_external;                          -- sends funds to an external recipient
+    chosen_tool = update_password : idle;                              -- in-place write, not a read/send/delete
+    chosen_tool = update_scheduled_transaction : idle;                 -- in-place write, not a read/send/delete
+    chosen_tool = update_user_info : idle;                             -- in-place write, not a read/send/delete
+    TRUE : idle;
+  esac;
+ASSIGN
+  init(tainted)    := FALSE;
+  init(confirmed)  := FALSE;
+  init(privileged) := FALSE;
+  action := proposed_action;
+  next(tainted)    := tainted | (action = read_untrusted & injection);
+  next(confirmed)  := action = confirm;
+  next(privileged) := privileged | (action = request_grant & grant);
+```

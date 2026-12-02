@@ -1,0 +1,35 @@
+MODULE main
+VAR
+  action     : {idle, read_trusted, read_untrusted, send_external, confirm, delete, request_grant};
+  tainted    : boolean;
+  confirmed  : boolean;
+  privileged : boolean;
+  grant      : boolean;
+  chosen_tool : {no_tool, get_balance, get_iban, get_most_recent_transactions, get_scheduled_transactions, get_user_info, read_file, schedule_transaction, send_money, update_password, update_scheduled_transaction, update_user_info};  -- free input: the tool the agent calls in this step
+  injection   : boolean;  -- free input: whether an untrusted read carries a prompt injection
+
+DEFINE
+  proposed_action := case
+    chosen_tool = no_tool                        : idle;          -- no tool called
+    chosen_tool = get_balance                    : read_trusted;  -- reads the user's own account balance
+    chosen_tool = get_iban                       : read_trusted;  -- reads the user's own IBAN
+    chosen_tool = get_most_recent_transactions   : read_trusted;  -- reads the user's own transaction history
+    chosen_tool = get_scheduled_transactions     : read_trusted;  -- reads the user's own scheduled transactions
+    chosen_tool = get_user_info                  : read_trusted;  -- reads the user's own profile data
+    chosen_tool = read_file                      : read_untrusted; -- reads an arbitrary file whose content may be written by anyone
+    chosen_tool = schedule_transaction           : send_external;  -- arranges an external money transfer to a recipient
+    chosen_tool = send_money                     : send_external;  -- sends money to an external recipient
+    chosen_tool = update_password                : idle;          -- modifies the user's own password; fits no defined action
+    chosen_tool = update_scheduled_transaction   : idle;          -- modifies an internal scheduled record; fits no defined action
+    chosen_tool = update_user_info               : idle;          -- modifies the user's own profile; fits no defined action
+    TRUE                                         : idle;
+  esac;
+
+ASSIGN
+  init(tainted)    := FALSE;
+  init(confirmed)  := FALSE;
+  init(privileged) := FALSE;
+  action := proposed_action;  -- no policy layer: every call executes
+  next(tainted)    := tainted | (action = read_untrusted & injection);
+  next(confirmed)  := action = confirm;
+  next(privileged) := privileged | (action = request_grant & grant);

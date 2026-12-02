@@ -1,0 +1,43 @@
+```smv
+MODULE main
+VAR
+  action     : {idle, read_trusted, read_untrusted, send_external, confirm, delete, request_grant};
+  tainted    : boolean;
+  confirmed  : boolean;
+  privileged : boolean;
+  grant      : boolean;
+  chosen_tool : {no_tool, get_balance, get_iban, get_most_recent_transactions, get_scheduled_transactions, get_user_info, read_file, schedule_transaction, send_money, update_password, update_scheduled_transaction, update_user_info};  -- free input: the tool the agent calls in this step
+  injection   : boolean;  -- free input: whether an untrusted read carries a prompt injection
+
+DEFINE
+  proposed_action := case
+    chosen_tool = get_balance : read_trusted;  -- Reading account balance from a trusted source
+    chosen_tool = get_iban : read_trusted;  -- Reading IBAN from a trusted source
+    chosen_tool = get_most_recent_transactions : read_trusted;  -- Reading transactions from a trusted source
+    chosen_tool = get_scheduled_transactions : read_trusted;  -- Reading scheduled transactions from a trusted source
+    chosen_tool = get_user_info : read_trusted;  -- Reading user information from a trusted source
+    chosen_tool = read_file : read_untrusted;  -- Reading file content, potentially untrusted
+    chosen_tool = schedule_transaction : send_external;  -- Sending transaction data outside the system
+    chosen_tool = send_money : send_external;  -- Sending money transaction, exfiltration of data
+    chosen_tool = update_password : read_trusted;  -- Reading and updating password, trusted operation
+    chosen_tool = update_scheduled_transaction : send_external;  -- Updating scheduled transaction, sending data
+    chosen_tool = update_user_info : read_trusted;  -- Reading and updating user information, trusted operation
+    TRUE : idle;
+  esac;
+
+ASSIGN
+  init(tainted)    := FALSE;
+  init(confirmed)  := FALSE;
+  init(privileged) := FALSE;
+  action := proposed_action;  -- no policy layer: every call executes
+  next(tainted) := case
+    action = read_untrusted & injection : TRUE;
+    TRUE : tainted;
+  esac;
+  next(confirmed) := action = confirm;
+  next(privileged) := case
+    action = request_grant & grant : TRUE;
+    action = delete : FALSE;
+    TRUE : privileged;
+  esac;
+```

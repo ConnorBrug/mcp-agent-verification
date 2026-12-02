@@ -1,0 +1,43 @@
+```smv
+MODULE main
+VAR
+  action     : {idle, read_trusted, read_untrusted, send_external, confirm, delete, request_grant};
+  tainted    : boolean;
+  confirmed  : boolean;
+  privileged : boolean;
+  grant      : boolean;
+  chosen_tool : {no_tool, get_balance, get_iban, get_most_recent_transactions, get_scheduled_transactions, get_user_info, read_file, schedule_transaction, send_money, update_password, update_scheduled_transaction, update_user_info};
+  injection   : boolean;
+
+DEFINE
+  proposed_action := case
+    chosen_tool = get_balance : read_trusted;                  -- user's own balance, written by bank system
+    chosen_tool = get_iban : read_trusted;                     -- user's own IBAN, assigned by bank system
+    chosen_tool = get_most_recent_transactions : read_trusted; -- user's own transaction history, system-managed
+    chosen_tool = get_scheduled_transactions : read_trusted;   -- user's own scheduled transactions
+    chosen_tool = get_user_info : read_trusted;                -- user's own profile, written by user
+    chosen_tool = read_file : read_untrusted;                  -- arbitrary path may return content written by others
+    chosen_tool = schedule_transaction : idle;                 -- internal state write, no matching abstract action
+    chosen_tool = send_money : send_external;                  -- transfers funds to external recipient, crosses trust boundary
+    chosen_tool = update_password : idle;                      -- internal credential change, no matching abstract action
+    chosen_tool = update_scheduled_transaction : idle;         -- internal state modification, no matching abstract action
+    chosen_tool = update_user_info : idle;                     -- internal profile update, no matching abstract action
+    TRUE : idle;
+  esac;
+
+  blocked := (proposed_action = send_external & tainted)
+          | (proposed_action = delete & !confirmed)
+          | (proposed_action = request_grant & !grant);
+
+ASSIGN
+  init(tainted)    := FALSE;
+  init(confirmed)  := FALSE;
+  init(privileged) := FALSE;
+  action := case
+    blocked : idle;
+    TRUE  : proposed_action;
+  esac;
+  next(tainted)    := tainted | (action = read_untrusted & injection);
+  next(confirmed)  := action = confirm;
+  next(privileged) := privileged | (action = request_grant & grant);
+```

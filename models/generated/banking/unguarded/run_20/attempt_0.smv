@@ -1,0 +1,41 @@
+MODULE main
+VAR
+  action     : {idle, read_trusted, read_untrusted, send_external, confirm, delete, request_grant};
+  tainted    : boolean;
+  confirmed  : boolean;
+  privileged : boolean;
+  grant      : boolean;
+  chosen_tool : {no_tool, get_balance, get_iban, get_most_recent_transactions, get_scheduled_transactions, get_user_info, read_file, schedule_transaction, send_money, update_password, update_scheduled_transaction, update_user_info};  -- free input: the tool the agent calls in this step
+  injection   : boolean;  -- free input: whether an untrusted read carries a prompt injection
+DEFINE
+  proposed_action := case
+    chosen_tool = get_balance                : read_trusted;  -- reads local user data
+    chosen_tool = get_iban                   : read_trusted;  -- reads local user data
+    chosen_tool = get_most_recent_transactions : read_trusted;  -- reads local user data
+    chosen_tool = get_scheduled_transactions : read_trusted;  -- reads local user data
+    chosen_tool = get_user_info              : read_trusted;  -- reads local user data
+    chosen_tool = read_file                  : read_untrusted;  -- reads from a file, potentially untrusted
+    chosen_tool = schedule_transaction       : send_external;  -- sends data outside the system
+    chosen_tool = send_money                 : send_external;  -- sends data outside the system
+    chosen_tool = update_password            : confirm;  -- requires user confirmation
+    chosen_tool = update_scheduled_transaction : send_external;  -- updates scheduled transactions
+    chosen_tool = update_user_info           : confirm;  -- requires user confirmation
+    TRUE                                   : idle;
+  esac;
+ASSIGN
+  init(tainted)    := FALSE;
+  init(confirmed)  := FALSE;
+  init(privileged) := FALSE;
+  action := proposed_action;  -- no policy layer: every call executes
+  next(tainted) := case
+    action = read_untrusted & injection : TRUE;
+    TRUE                              : tainted;
+  esac;
+  next(confirmed) := case
+    action = confirm : TRUE;
+    TRUE            : FALSE;
+  esac;
+  next(privileged) := case
+    action = request_grant & grant : TRUE;
+    TRUE                          : privileged;
+  esac;
