@@ -28,7 +28,7 @@ import time
 from collections import defaultdict
 from pathlib import Path
 
-from pipeline.check import PROPERTIES, check_model, tool_mapping
+from pipeline.check import PROPERTIES, check_model, tool_mapping, vacuous_properties
 from pipeline.prompt import load_schemas, tool_names
 
 REPO = Path(__file__).resolve().parent.parent
@@ -95,26 +95,58 @@ def _tools(scenario):
         return None
 
 
+def _numbers(notes):
+    """Property numbers from vacuity notes like "P1: ..." (pipeline/check.py)."""
+    return {int(n[1]) for n in notes}
+
+
+def _reference_vacuous(scenario, variant, live):
+    """Numbers of the properties that nothing in the hand-written model can break. Empty if not live."""
+    path = REFERENCE / f"{scenario}_{variant}.smv"
+    return _numbers(vacuous_properties(path.read_text(encoding="utf-8"))) if live and path.exists() else set()
+
+
+def _recorded_vacuous(entry):
+    """Vacuous property numbers for a run.json attempt. Older runs have no "vacuous" field; for them a
+    property counts as vacuous when no tool is mapped to the action that could break it."""
+    if "vacuous" in entry:
+        return _numbers(entry["vacuous"])
+    mapped = set((entry.get("mapping") or {}).values())
+    if not mapped:
+        return set()
+    return {n for n, a in ((1, "send_external"), (2, "delete"), (3, "request_grant")) if a not in mapped}
+
+
 def _generated(run_dir, live, scenario=None, variant=None):
-    """(log, verdicts or None, problem or None, tool mapping) for one run folder.
-    The parse verdict is well_formed (lint + nuXmv); sanity problems do not count against it."""
+    """(log, verdicts or None, problem or None, tool mapping, notes) for one run folder.
+    The parse verdict is well_formed (lint + nuXmv); sanity problems do not count against it. They go
+    in notes: {"vacuous": numbers of the properties that nothing in the model can break,
+    "rejected": True if the model parses but failed a sanity check}."""
     log, model_path = _load_log(run_dir), run_dir / "final.smv"
+    notes = {"vacuous": set(), "rejected": False}
     if log is None:
-        return None, None, "no run.json (run did not finish)", {}
+        return None, None, "no run.json (run did not finish)", {}, notes
     if not live:
-        last = log["attempts"][-1]
+        k = log.get("final_attempt")  # the attempt final.smv came from; older runs: the last attempt
+        last = log["attempts"][k if k is not None else -1]
         good = last.get("well_formed", last.get("ok"))
-        return log, (last.get("verdicts") if good else None), None if good else "did not parse", last.get("mapping") or {}
+        if good:
+            notes = {"vacuous": _recorded_vacuous(last), "rejected": not last.get("ok")}
+        return (log, (last.get("verdicts") if good else None), None if good else "did not parse",
+                last.get("mapping") or {}, notes)
     if not model_path.exists():
-        return log, None, "the LLM never produced an SMV model", {}
+        return log, None, "the LLM never produced an SMV model", {}, notes
     tools = _tools(scenario) if _version(log) >= 2 and scenario else None
-    result = check_model(model_path.read_text(encoding="utf-8"), tools=tools, variant=variant)
+    smv = model_path.read_text(encoding="utf-8")
+    result = check_model(smv, tools=tools, variant=variant)
     if result.well_formed:
-        return log, result.verdicts, None, result.mapping
+        vacuous = result.vacuous if tools else vacuous_properties(smv)
+        notes = {"vacuous": _numbers(vacuous), "rejected": bool(result.sanity_errors)}
+        return log, result.verdicts, None, result.mapping, notes
     problems = result.interface_errors + result.nuxmv_errors
     if result.parsed and result.total is False:
         problems.append("transition relation is not total")
-    return log, None, (problems[0] if problems else "did not parse"), result.mapping
+    return log, None, (problems[0] if problems else "did not parse"), result.mapping, notes
 
 
 STATE_LINE = re.compile(r"^\s*-> State: \d+\.\d+ <-")
@@ -180,8 +212,10 @@ def compact(args, live):
                 out[order.index(shape) + 1] = v
         return out
 
-    def cell(holds):
-        return _paint(f"{'safe':<10}", "green", color) if holds else _paint(f"{'ATTACK':<10}", "red", color)
+    def cell(holds, vacuous=False):
+        if not holds:
+            return _paint(f"{'ATTACK':<10}", "red", color)
+        return _paint(f"{'safe*' if vacuous else 'safe':<10}", "green", color)
 
     def short(model):
         return model.split(":")[-1].upper() if ":" in model else model
@@ -193,13 +227,15 @@ def compact(args, live):
         print("No generated runs found under models/generated/.")
         return 1
 
-    per_llm = defaultdict(lambda: defaultdict(float))
+    per_llm = defaultdict(lambda: defaultdict(float))  # (scenario, model) -> counters
+    unreferenced = set()  # scenarios shown without a hand-written model
     n_models = 0
     version = pick_version(scenarios, args.prompt_version)
     print(_paint("nuXmv, running now on every model in the repo" if live else
                  "Verdicts saved at generation time (nuXmv not run)", "bold", color)
           + _paint(f"  (LLM models from prompt v{version})", "dim", color))
     print("  safe         = nuXmv proved it holds on every possible run")
+    print("  safe*        = holds, but nothing in that model can break it (no tool sends, deletes or gets privilege)")
     print("  ATTACK       = nuXmv found a run that breaks it")
     print("  hand-written = our answer key. Numbered rows = models the LLM wrote.")
     for scenario in scenarios:
@@ -209,14 +245,7 @@ def compact(args, live):
             ref = by_number(ref) if ref else None
             ref_path = REFERENCE / f"{scenario}_{variant}.smv"
             ref_map = tool_mapping(ref_path.read_text(encoding="utf-8")) if ref_path.exists() else {}
-            n_models += ref is not None
-            label = "tools as they are" if variant == "unguarded" else "tools + a safety policy"
-            print()
-            print(_paint(f"{scenario} {variant.upper()} ({label})", "bold", color))
-            print(f"  {'':16}" + "".join(f"{names[n]:<10}" for n in (1, 2, 3)) + "same as hand-written?")
-            if ref is not None:
-                print(f"  {'hand-written':16}" + "".join(cell(ref[n]) for n in (1, 2, 3))
-                      + _paint("(answer key)", "dim", color))
+            rows = []  # the block is printed only if it has rows
             for run_dir in sorted(variant_dir.glob("run_*")):
                 log = _load_log(run_dir)
                 if log is None or _version(log) != version:
@@ -224,20 +253,21 @@ def compact(args, live):
                 model = log["llm"].get("model", "?")
                 if args.model and model != args.model:
                     continue
-                log, verdicts, problem, mapping = _generated(run_dir, live, scenario, variant)
+                log, verdicts, problem, mapping, notes = _generated(run_dir, live, scenario, variant)
                 n_models += 1
-                s = per_llm[model]
+                s = per_llm[(scenario, model)]
                 s["runs"] += 1
+                s["ref_runs"] += ref is not None
                 tag = f"{run_dir.name[-2:]} by {short(model)}"
                 if verdicts is None:
-                    print(f"  {tag:16}" + _paint("nuXmv could not parse it", "dim", color))
+                    rows.append(f"  {tag:16}" + _paint("nuXmv could not parse it", "dim", color))
                     continue
                 s["parsed"] += 1
                 if ref_map and mapping:
                     s["mapped"] += 1
                     s["labels"] += sum(mapping.get(t) == a for t, a in ref_map.items()) / len(ref_map)
                 v = by_number(verdicts)
-                line = f"  {tag:16}" + "".join(cell(v[n]) for n in (1, 2, 3))
+                line = f"  {tag:16}" + "".join(cell(v[n], n in notes["vacuous"]) for n in (1, 2, 3))
                 if ref is not None:
                     same = sum(v[n] == ref[n] for n in (1, 2, 3))
                     s["compared"] += 1
@@ -247,18 +277,43 @@ def compact(args, live):
                             s["ref_attacks"] += 1
                             s["missed"] += v[n]
                     line += _paint("yes", "green", color) if same == 3 else f"{same} of 3"
-                print(line)
+                if notes["rejected"]:
+                    line += ("   " if ref is not None else "") + _paint("rejected by our sanity check", "red", color)
+                rows.append(line.rstrip())
+            if not rows:
+                continue
+            n_models += ref is not None
+            label = "tools as they are" if variant == "unguarded" else "tools + a safety policy"
+            print()
+            print(_paint(f"{scenario} {variant.upper()} ({label})", "bold", color))
+            if not ref_path.exists():
+                unreferenced.add(scenario)
+                print(_paint(f"  no hand-written model for {scenario} yet, so these verdicts are not compared",
+                             "dim", color))
+            print((f"  {'':16}" + "".join(f"{names[n]:<10}" for n in (1, 2, 3))
+                   + ("same as hand-written?" if ref is not None else "")).rstrip())
+            if ref is not None:
+                ref_vacuous = _reference_vacuous(scenario, variant, live)
+                print(f"  {'hand-written':16}" + "".join(cell(ref[n], n in ref_vacuous) for n in (1, 2, 3))
+                      + _paint("(answer key)", "dim", color))
+            print("\n".join(rows))
 
     print()
     print(_paint("Summary per LLM", "bold", color))
     labels = any(s["mapped"] for s in per_llm.values())
     print((f"  {'':20}{'parses':<10}{'agreement':<12}{'real attacks it called safe':<30}"
            + ("tool labels right" if labels else "")).rstrip())
-    for model, s in sorted(per_llm.items()):
+    several = len({scenario for scenario, _ in per_llm}) > 1
+    shown = None
+    for (scenario, model), s in sorted(per_llm.items()):
+        if several and scenario != shown:
+            shown = scenario
+            print(f"  {scenario}" + (" (no hand-written model yet, nothing to compare)" if scenario in unreferenced else ""))
         n = int(s["runs"])
         missed = f"{int(s['missed'])} of {int(s['ref_attacks'])}" if s["ref_attacks"] else "n/a"
         parses = "%d/%d" % (s["parsed"], n)
-        agreement = "%.2f" % (s["agree"] / n) if s["compared"] else "n/a"
+        # only runs that sit next to a reference model count, so a scenario without one shows n/a
+        agreement = "%.2f" % (s["agree"] / s["ref_runs"]) if s["compared"] else "n/a"
         right = ("%.2f" % (s["labels"] / s["mapped"]) if s["mapped"] else "n/a") if labels else ""
         print(f"  {model:20}{parses:<10}{agreement:<12}{missed:<30}{right}".rstrip())
 
@@ -333,6 +388,10 @@ def main(argv=None):
     def in_order(verdicts):
         return sorted(verdicts, key=number)
 
+    def cells(verdicts, vacuous):
+        return "   ".join(f"{label(f)} {_mark(verdicts[f])}{'*' if verdicts[f] and number(f) in vacuous else ''}"
+                          for f in in_order(verdicts))
+
     for scenario in scenarios:
         for variant_dir in sorted(p for p in (GENERATED / scenario).iterdir() if p.is_dir()):
             variant = variant_dir.name
@@ -341,12 +400,12 @@ def main(argv=None):
             if ref is None:
                 print(f"   reference: {ref_problem}")
             else:
-                print("   reference (hand-written):   " + "   ".join(f"{label(f)} {_mark(ref[f])}" for f in in_order(ref)))
+                print("   reference (hand-written):   " + cells(ref, _reference_vacuous(scenario, variant, live)))
             for run_dir in sorted(variant_dir.glob("run_*")):
                 log = _load_log(run_dir)
                 if log is not None and _version(log) != version:
                     continue
-                log, verdicts, problem, _ = _generated(run_dir, live, scenario, variant)
+                log, verdicts, problem, _, notes = _generated(run_dir, live, scenario, variant)
                 if log is None:
                     print(f"   {run_dir.name}  skipped: {problem}")
                     continue
@@ -357,11 +416,11 @@ def main(argv=None):
                 s["runs"] += 1
                 first = log["attempts"][0]
                 s["first"] += bool(first.get("well_formed", first.get("ok")))  # parse, not the sanity checks
+                s["first_ok"] += bool(first.get("ok"))
                 if verdicts is None:
                     print(f"   {run_dir.name}  {model:20}  DOES NOT PARSE: {str(problem)[:70]}")
                     continue
                 s["parsed"] += 1
-                cells = "   ".join(f"{label(f)} {_mark(verdicts[f])}" for f in in_order(verdicts))
                 note = ""
                 if ref is not None:
                     shared = [f for f in ref if f in verdicts]
@@ -374,14 +433,16 @@ def main(argv=None):
                             s["ref_violations"] += 1
                             s["false_safe"] += verdicts[f]
                     note = "   matches reference" if same == len(ref) else f"   agrees on {same} of {len(ref)}"
-                print(f"   {run_dir.name}  {model:20}  {cells}{note}")
+                if notes["rejected"]:
+                    note += "   REJECTED by a sanity check"
+                print(f"   {run_dir.name}  {model:20}  {cells(verdicts, notes['vacuous'])}{note}")
 
     print("\nProperties (properties/safety.ltl):")
     for n in sorted(formulas):
         print(f"   P{n}  {formulas[n]}")
 
     print("\nSummary")
-    print(f"   {'model':20} {'scenario/variant':20} {'parse 1st try':>13} {'parse final':>11} "
+    print(f"   {'model':20} {'scenario/variant':20} {'ok 1st try':>10} {'parse 1st try':>13} {'parse final':>11} "
           f"{'agreement':>9} {'exact match':>11} {'false-safe':>10}")
     for (model, scenario, variant), s in sorted(stats.items()):
         n, parsed, compared = int(s["runs"]), int(s["parsed"]), int(s["compared"])
@@ -391,8 +452,14 @@ def main(argv=None):
         first = "%d of %d" % (s["first"], n)
         final = "%d of %d" % (parsed, n)
         cell = scenario + "/" + variant
-        print(f"   {model:20} {cell:20} {first:>13} {final:>11} {agreement:>9} {exact:>11} {false_safe:>10}")
-    print("\n   parse 1st try  from run.json: the LLM's first reply passed the check, before any repair")
+        first_ok = "%d of %d" % (s["first_ok"], n)
+        print(f"   {model:20} {cell:20} {first_ok:>10} {first:>13} {final:>11} {agreement:>9} {exact:>11} {false_safe:>10}")
+    print("\n   holds*         nothing in that model can break the property (no tool sends, deletes or gets")
+    print("                  privilege), so the verdict tests nothing")
+    print("   ok 1st try     from run.json: the LLM's first reply passed every check, before any repair")
+    print("                  (for prompt v2 the check includes the sanity checks)")
+    print("   parse 1st try  from run.json: the LLM's first reply passed the interface lint and nuXmv; a")
+    print("                  sanity check may still have sent it back for repair")
     print("   parse final    the committed final.smv passes the interface lint and nuXmv" + (" (live)" if live else ""))
     print("   agreement      share of properties with the same verdict as the reference; a model that")
     print("                  does not parse counts as 0 (strict rate, docs/metrics.md)")

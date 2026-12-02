@@ -177,13 +177,14 @@ def prompt_sha256(messages):
     return hashlib.sha256(json.dumps(messages, sort_keys=True).encode()).hexdigest()
 
 
-FENCE = re.compile(r"```[a-zA-Z]*\s*\n(.*?)```", re.S)
+FENCE = re.compile(r"```[^\n`]*\n(.*?)```", re.S)
 
 
 def extract_smv(text):
-    """Return the SMV model from an LLM reply, or None if there is none."""
-    for block in FENCE.findall(text):
+    """Return the SMV model from an LLM reply, or None if there is none. If the reply has several
+    code blocks with a model (a draft, then a corrected one), the last one is the answer."""
+    for block in reversed(FENCE.findall(text)):
         if "MODULE main" in block:
             return block.strip() + "\n"
     i = text.find("MODULE main")
-    return text[i:].strip() + "\n" if i >= 0 else None
+    return text[i:].split("```")[0].strip() + "\n" if i >= 0 else None

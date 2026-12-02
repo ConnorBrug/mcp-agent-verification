@@ -20,6 +20,7 @@ prints after it (the loop that makes the run infinite) is arbitrary and is not c
 Needs nuXmv. Uses the newest prompt version present unless --prompt-version is given, like the demo.
 """
 import argparse
+import shutil
 import sys
 from collections import defaultdict
 
@@ -47,8 +48,10 @@ def counterexamples(smv):
 
 def bad_prefix(number, states):
     """The shortest prefix of the trace that breaks property P<number>. The whole trace if none does."""
+    seen = False  # P1 is G(tainted -> G ...): a send breaks it if tainted was TRUE at any step so far
     for i, s in enumerate(states):
-        if number == 1 and s["tainted"] and s["action"] == "send_external":
+        seen = seen or s["tainted"]
+        if number == 1 and seen and s["action"] == "send_external":
             return states[: i + 1]
         if number == 2 and s["action"] == "delete" and (i == 0 or states[i - 1]["action"] != "confirm"):
             return states[: i + 1]
@@ -88,6 +91,9 @@ def main(argv=None):
     ap.add_argument("--prompt-version", type=int, help="only runs from this prompt version (default: the newest present)")
     ap.add_argument("--list", action="store_true", help="also print one line per counterexample")
     args = ap.parse_args(argv)
+    if shutil.which("nuXmv") is None:
+        print("make metrics needs nuXmv on PATH. See README, Install.")
+        return 1
 
     scenarios = sorted(p.name for p in GENERATED.iterdir() if p.is_dir()) if GENERATED.exists() else []
     if args.scenario:
@@ -97,16 +103,20 @@ def main(argv=None):
     print(f"Trace admissibility and confirmed violations, LLM models from prompt version {version}")
     for scenario in scenarios:
         for variant in ("unguarded", "guarded"):
+            runs = []
+            for run_dir in sorted((GENERATED / scenario / variant).glob("run_*")):
+                log, model_path = _load_log(run_dir), run_dir / "final.smv"
+                if log is not None and _version(log) == version and model_path.exists():
+                    runs.append((run_dir, log, model_path))
+            if not runs:
+                continue
             ref_path = REFERENCE / f"{scenario}_{variant}.smv"
             if not ref_path.exists():
-                print(f"  {scenario}/{variant}: no reference model, skipped")
+                print(f"  {scenario}/{variant}: no reference model, skipped ({len(runs)} LLM models not scored)")
                 continue
             ref = ref_path.read_text(encoding="utf-8")
             ref_cex = counterexamples(ref)
-            for run_dir in sorted((GENERATED / scenario / variant).glob("run_*")):
-                log, model_path = _load_log(run_dir), run_dir / "final.smv"
-                if log is None or _version(log) != version or not model_path.exists():
-                    continue
+            for run_dir, log, model_path in runs:
                 smv = model_path.read_text(encoding="utf-8")
                 tools = _tools(scenario) if version >= 2 else None
                 if not check_model(smv, tools=tools, variant=variant).well_formed:
@@ -129,6 +139,9 @@ def main(argv=None):
                         print(f"    CV {scenario}/{variant}/{run_dir.name}: P{c['property']} [{steps}] "
                               f"{'confirmed by the reference' if confirmed else 'not possible in the reference'}")
 
+    if not stats:
+        print("\n  No scenario here has both a reference model and LLM models that parse. Nothing to score.")
+        return 0
     print(f"\n  {'':20}{'TA':<8}{'CV':<8}confirmed / found")
     for model, s in sorted(stats.items()):
         ta = "%.2f" % (s["ta_sum"] / s["ta_models"]) if s["ta_models"] else "n/a"

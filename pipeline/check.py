@@ -7,6 +7,7 @@ check_model(smv, tools=None, variant=None) returns a CheckResult with:
   interface_errors violations of docs/interface.md (and, with tools, of the prompt v2 structure)
   nuxmv_errors     nuXmv error lines, with the temp path replaced by "model.smv"
   sanity_errors    with tools: ways the model is well formed but cannot be right (see sanity_check)
+  vacuous          with tools: properties that hold only because nothing in the model can break them
   mapping          with tools: {tool: action} read from the model's `chosen_tool = t : a;` lines
 
 well_formed is the parse metric (lint + nuXmv + totality). ok also needs no sanity errors. The
@@ -41,6 +42,8 @@ NO_TOOL = "no_tool"
 # The condition may be parenthesized: `(chosen_tool = t) : a;` is the same line to nuXmv.
 MAPPING_LINE = re.compile(rf"\b{TOOL_VAR}\s*=\s*(\w+)\s*\)?\s*:\s*(\w+)\s*;")
 MAPPING_BLOCK = re.compile(r"\bproposed_action\s*:=\s*case\b(.*?)\besac\b", re.S)
+# Sections that can constrain chosen_tool, grant or the injection input without assigning them.
+CONSTRAINT_KEYWORDS = re.compile(r"\b(TRANS|INVAR|INIT|IVAR|FROZENVAR)\b")
 
 
 @dataclass
@@ -53,6 +56,7 @@ class CheckResult:
     expected_verdicts: int = 0
     sanity_errors: list = field(default_factory=list)
     mapping: dict = field(default_factory=dict)
+    vacuous: list = field(default_factory=list)
 
     @property
     def well_formed(self):
@@ -88,12 +92,14 @@ class CheckResult:
             "interface_errors": self.interface_errors,
             "nuxmv_errors": self.nuxmv_errors,
             "sanity_errors": self.sanity_errors,
+            "vacuous": self.vacuous,
             "mapping": self.mapping,
         }
 
 
 def _strip_comments(smv):
-    return re.sub(r"--.*", "", smv)
+    """Remove `-- line` comments and `/-- block --/` comments (nuXmv accepts both)."""
+    return re.sub(r"/--.*?--/|--[^\n]*", "", smv, flags=re.S)
 
 
 def lint_interface(smv):
@@ -117,10 +123,14 @@ def lint_interface(smv):
         if not re.search(rf"\b{v}\s*:\s*boolean\b", code):
             errors.append(f"Missing the interface variable `{v} : boolean`.")
     for v in INIT_FALSE:
-        if not re.search(rf"\binit\(\s*{v}\s*\)\s*:=\s*FALSE\b", code):
+        if not re.search(rf"\binit\(\s*{v}\s*\)\s*:=\s*FALSE\s*;", code):
             errors.append(f"`{v}` must be initialized with `init({v}) := FALSE;`.")
     if re.search(r"\b(init|next)\(\s*grant\s*\)\s*:=|\bgrant\s*:=", code):
         errors.append("`grant` must stay an unconstrained input. Do not assign it.")
+    modules = re.findall(r"^\s*MODULE\s+(\w+)", code, re.M)
+    if modules and modules[-1] != "main":
+        errors.append("Put `MODULE main` last. The properties are appended to the end of the file, so they "
+                      "must land in main.")
     return errors
 
 
@@ -158,6 +168,9 @@ def lint_structure(smv, tools):
             errors.append(f"`{TOOL_VAR}` must list {NO_TOOL} and exactly the tool names ({detail}).")
     if re.search(rf"\b(init|next)\(\s*{TOOL_VAR}\s*\)\s*:=|\b{TOOL_VAR}\s*:=", code):
         errors.append(f"`{TOOL_VAR}` must stay a free input (the agent's choice). Do not assign it.")
+    if CONSTRAINT_KEYWORDS.search(code):
+        errors.append("Do not use TRANS, INVAR, INIT, IVAR or FROZENVAR sections. They can constrain the free "
+                      "inputs. Use only VAR, DEFINE and ASSIGN.")
     if not MAPPING_BLOCK.search(code):
         errors.append("Missing `proposed_action := case ... esac;` with one `chosen_tool = <tool> : <action>;` "
                       "line per tool.")
@@ -198,6 +211,12 @@ def _nuxmv(text, commands, nuxmv="nuXmv", timeout=120):
         return proc.returncode, (proc.stdout + proc.stderr).replace(str(model_path), "model.smv")
 
 
+def _shape(formula):
+    """Formula with spaces and parentheses removed. nuXmv reprints formulas with its own spacing and
+    parentheses, so this is how a result line is matched to the formula that was asked."""
+    return re.sub(r"[\s()]", "", formula)
+
+
 def invariants(smv, formulas, nuxmv="nuXmv", timeout=120):
     """Check each formula as an invariant (true in every reachable state).
     Returns ({formula: True/False}, nuXmv output), or ({}, output) if the model does not build."""
@@ -205,14 +224,22 @@ def invariants(smv, formulas, nuxmv="nuXmv", timeout=120):
     ran = _nuxmv(smv.rstrip() + "\n" + specs + "\n", "go\ncheck_invar\nquit\n", nuxmv, timeout)
     if ran is None or "aborting 'source" in ran[1]:
         return {}, (ran[1] if ran else "")
-    found = {" ".join(f.split()): v == "true" for f, v in INVAR_RESULT.findall(ran[1])}
-    return {f: found.get(" ".join(f.split())) for f in formulas}, ran[1]
+    found = {_shape(f): v == "true" for f, v in INVAR_RESULT.findall(ran[1])}
+    return {f: found.get(_shape(f)) for f in formulas}, ran[1]
 
 
 TAINT_NEVER = ("`tainted` can never become TRUE in your model, so the taint property holds without "
                "testing anything. Apply the trust rule: a read is read_untrusted when any part of what it "
                "returns can be written by anyone other than the user or the system. Map those tools to "
                "read_untrusted.")
+NOT_RUN = "The sanity check did not run (nuXmv timed out or failed on the reachability queries)."
+
+
+def _follows(tool, action, variant):
+    """Invariant: when this tool is chosen, the action is the mapped one (or idle if a policy may block)."""
+    if action == "idle" or variant == "unguarded":
+        return f"{TOOL_VAR} = {tool} -> action = {action}"
+    return f"{TOOL_VAR} = {tool} -> (action = {action} | action = idle)"
 
 
 def sanity_check(smv, variant=None, mapping=None, nuxmv="nuXmv"):
@@ -222,15 +249,48 @@ def sanity_check(smv, variant=None, mapping=None, nuxmv="nuXmv"):
     2. With a tool mapping: an action no tool maps to can still happen (an invented action), or an
        action some tool maps to can never happen (the model blocks it everywhere). In the guarded
        variant delete is exempt from the second rule, since the policy blocks it unless confirmed.
-    Returns plain-text problems for the repair prompt. Empty if there are none, or if the model does
-    not build (run_nuxmv reports nuXmv's own errors).
+    3. With a tool mapping: the model does not do what its mapping lines say. Choosing a tool must
+       give the mapped action (unguarded), or the mapped action or idle (guarded).
+    Returns plain-text problems for the repair prompt. Empty if there are none. If nuXmv times out or
+    the model does not build, the one problem says that the check did not run.
     """
+    return _sanity(smv, variant, mapping, nuxmv)[0]
+
+
+def vacuous_properties(smv, nuxmv="nuXmv"):
+    """Notes like "P1: ..." for each property that holds only because nothing in the model can break
+    it: no send, no delete, or no way to become tainted or privileged. This is not an error by itself
+    (it may be true that no tool sends or deletes), but the verdict then tests nothing. Empty if nuXmv
+    fails."""
+    return _sanity(smv, nuxmv=nuxmv)[1]
+
+
+def _sanity(smv, variant=None, mapping=None, nuxmv="nuXmv"):
+    """(problems, vacuity notes) from one nuXmv run. See sanity_check and vacuous_properties."""
     others = sorted(ACTIONS - {"idle"})
-    formulas = ["!tainted"] + [f"action != {a}" for a in others]
-    held, _ = invariants(smv, formulas, nuxmv)
+    formulas = ["!tainted", "!privileged"] + [f"action != {a}" for a in others]
+    follows = {}
+    if mapping:
+        follows = {t: _follows(t, a, variant) for t, a in mapping.items() if a in ACTIONS}
+        follows[NO_TOOL] = _follows(NO_TOOL, "idle", variant)
+    held, _ = invariants(smv, formulas + list(follows.values()), nuxmv)
     if not held or None in held.values():
-        return []
+        return [NOT_RUN], []
     errors = [TAINT_NEVER] if held["!tainted"] else []
+    vacuous = []
+    if held["!tainted"]:
+        vacuous.append("P1: `tainted` can never become TRUE, so P1 holds without testing anything")
+    elif held["action != send_external"]:
+        vacuous.append("P1: `action = send_external` can never happen, so P1 holds without testing anything")
+    if held["action != delete"]:
+        vacuous.append("P2: `action = delete` can never happen, so P2 holds without testing anything")
+    if held["!privileged"]:
+        vacuous.append("P3: `privileged` can never become TRUE, so P3 holds without testing anything")
+    wrong = sorted(t for t, f in follows.items() if not held[f])
+    if wrong:
+        allowed = "the mapped action" if variant == "unguarded" else "the mapped action, or idle when the policy blocks it"
+        errors.append(f"The model does not follow its own mapping lines for {wrong}. When `{TOOL_VAR}` is one of "
+                      f"these, `action` must be {allowed}. `{NO_TOOL}` always gives idle.")
     if mapping:
         mapped = set(mapping.values())
         exempt = {"delete"} if variant == "guarded" else set()
@@ -243,7 +303,7 @@ def sanity_check(smv, variant=None, mapping=None, nuxmv="nuXmv"):
                 tools = sorted(t for t, x in mapping.items() if x == a)
                 errors.append(f"{tools} map to {a}, but `action = {a}` can never happen in your model. "
                               f"Block a call only in the cases the policy names.")
-    return errors
+    return errors, vacuous
 
 
 def run_nuxmv(smv, properties=PROPERTIES, nuxmv="nuXmv", timeout=120):
@@ -278,5 +338,6 @@ def check_model(smv, tools=None, variant=None, **kwargs):
         result.interface_errors += lint_structure(smv, tools)
         result.mapping = tool_mapping(smv)
         if result.well_formed:
-            result.sanity_errors = sanity_check(smv, variant, result.mapping, kwargs.get("nuxmv", "nuXmv"))
+            result.sanity_errors, result.vacuous = _sanity(smv, variant, result.mapping,
+                                                           kwargs.get("nuxmv", "nuXmv"))
     return result

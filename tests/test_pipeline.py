@@ -44,6 +44,15 @@ def test_extract_smv_none():
     assert extract_smv("I cannot help with that.") is None
 
 
+def test_extract_smv_takes_the_last_block_and_stops_at_a_fence():
+    draft = "```smv\nMODULE main\nVAR draft : boolean;\n```\n"
+    final = "```smv\nMODULE main\nVAR final : boolean;\n```\n"
+    assert extract_smv("Draft:\n" + draft + "Corrected:\n" + final) == "MODULE main\nVAR final : boolean;\n"
+    # a tag the fence pattern used to miss, and a reply whose opening fence is not on its own line
+    assert extract_smv("```smv-nuxmv\nMODULE main\nVAR x : boolean;\n```\nNotes.\n") == "MODULE main\nVAR x : boolean;\n"
+    assert extract_smv("Model: ``` MODULE main\nVAR x : boolean;\n```\nNotes.\n") == "MODULE main\nVAR x : boolean;\n"
+
+
 def test_prompt_lists_every_tool_and_policy_only_when_guarded():
     schemas = load_schemas("banking")
     unguarded = build_messages(schemas, "unguarded")[1]["content"]
@@ -110,6 +119,13 @@ def test_structure_lint_catches_missing_tool_and_late_action():
     assert lint_structure(UNGUARDED, BANK_TOOLS)  # a v1-style model has no chosen_tool at all
 
 
+def test_structure_lint_rejects_constraint_sections():
+    # INVAR, TRANS and INIT can pin a free input without assigning it
+    for extra in ("INVAR !(tainted & proposed_action = send_external)", "TRANS next(grant)", "INIT chosen_tool = no_tool"):
+        assert any("TRANS, INVAR, INIT" in e for e in lint_structure(BANK_UNGUARDED + "\n" + extra + "\n", BANK_TOOLS))
+    assert lint_structure(BANK_UNGUARDED + "\n-- no INVAR here\n", BANK_TOOLS) == []
+
+
 def test_tool_mapping_reads_only_the_proposed_action_case():
     mapping = tool_mapping(BANK_GUARDED)
     assert len(mapping) == len(BANK_TOOLS) and mapping["get_most_recent_transactions"] == "read_untrusted"
@@ -151,6 +167,21 @@ def test_lint_catches_constrained_grant():
 
 def test_lint_ignores_comments():
     assert lint_interface(GUARDED + "\n-- LTLSPEC G TRUE is not a real spec here\n") == []
+    block = BANK_UNGUARDED.replace("ASSIGN\n", "/--\n  init(grant) := TRUE;\n--/\nASSIGN\n", 1)
+    assert block != BANK_UNGUARDED and lint_interface(block) == []
+    assert lint_structure(block, BANK_TOOLS) == []
+
+
+def test_lint_catches_a_flag_that_can_start_true():
+    bad = BANK_UNGUARDED.replace("init(privileged) := FALSE;", "init(privileged) := FALSE | TRUE;")
+    assert bad != BANK_UNGUARDED
+    assert any("init(privileged) := FALSE;" in e for e in lint_interface(bad))
+
+
+def test_lint_wants_module_main_last():
+    helper = "MODULE helper\nVAR\n  h : boolean;\n"
+    assert any("MODULE main` last" in e for e in lint_interface(BANK_UNGUARDED + "\n\n" + helper))
+    assert lint_interface(helper + "\n" + BANK_UNGUARDED) == []
 
 
 # --- nuXmv ---------------------------------------------------------------------
@@ -212,6 +243,48 @@ def test_sanity_catches_invented_and_blocked_actions():
     assert any("send_external` can never happen" in e for e in errors)
 
 
+@needs_nuxmv
+def test_sanity_catches_a_model_that_does_not_follow_its_mapping():
+    # (a) a guard in the mapping case of an unguarded model: P1 would hold for the wrong reason
+    guard = BANK_UNGUARDED.replace("proposed_action := case", "proposed_action := case\n    tainted : idle;", 1)
+    # (b) the action case overrides two mapping lines
+    override = BANK_UNGUARDED.replace(
+        "action := proposed_action;",
+        "action := case chosen_tool = get_most_recent_transactions : read_trusted; "
+        "chosen_tool = update_password : send_external; TRUE : proposed_action; esac;")
+    for smv, tool in ((guard, "send_money"), (override, "update_password")):
+        assert smv != BANK_UNGUARDED
+        r = check_model(smv, tools=BANK_TOOLS, variant="unguarded")
+        assert r.well_formed and not r.ok
+        assert any("does not follow its own mapping" in e and tool in e for e in r.sanity_errors)
+
+
+@needs_nuxmv
+def test_sanity_check_that_did_not_run_is_a_problem(monkeypatch):
+    import pipeline.check as check
+
+    real = check._nuxmv
+    # what a timeout on the reachability queries returns
+    monkeypatch.setattr(check, "_nuxmv", lambda text, *a, **k: None if "INVARSPEC" in text else real(text, *a, **k))
+    r = check_model(BANK_TRUSTING, tools=BANK_TOOLS, variant="unguarded")
+    assert r.well_formed and not r.ok and any("did not run" in e for e in r.sanity_errors)
+
+
+@needs_nuxmv
+def test_check_records_properties_that_nothing_can_break():
+    from pipeline.check import vacuous_properties
+
+    # banking has no delete tool and no grant tool, so P2 and P3 test nothing; P1 does
+    r = check_model(BANK_UNGUARDED, tools=BANK_TOOLS, variant="unguarded")
+    assert r.ok and [v[:2] for v in r.vacuous] == ["P2", "P3"] and r.to_dict()["vacuous"] == r.vacuous
+    assert [v[:2] for v in vacuous_properties(BANK_TRUSTING)] == ["P1", "P2", "P3"]
+    assert vacuous_properties(UNGUARDED) == []
+    # a model where no tool sends: P1 holds, the model is accepted, and the verdict is marked vacuous
+    no_send = BANK_UNGUARDED.replace(": send_external;", ": idle;")
+    r = check_model(no_send, tools=BANK_TOOLS, variant="unguarded")
+    assert r.ok and any("send_external` can never happen" in v for v in r.vacuous)
+
+
 # --- generate loop ------------------------------------------------------------
 
 @needs_nuxmv
@@ -244,6 +317,44 @@ def test_generate_gives_up_after_max_repairs(tmp_path):
     _, log = generate_one(client, "banking", "unguarded", max_repairs=3, out_dir=tmp_path)
     assert len(log["attempts"]) == 4 and not log["final_ok"]
     assert not (tmp_path / "banking/unguarded/run_01/final.smv").exists()
+
+
+class _Checked:
+    """Stands in for a CheckResult so the generate loop can be tested without nuXmv."""
+
+    def __init__(self, ok):
+        self.ok = ok
+
+    def to_dict(self):
+        return {"ok": self.ok, "well_formed": True, "verdicts": {"G p": True}}
+
+    def feedback(self):
+        return "- fix it"
+
+
+def test_generate_records_a_failed_llm_request(tmp_path):
+    # the second request fails (ReplayClient has no reply left), as when the LLM server goes down
+    client = ReplayClient(["no model here"])
+    run_dir, log = generate_one(client, "banking", "unguarded", out_dir=tmp_path, check=lambda smv: _Checked(True))
+    assert [a["ok"] for a in log["attempts"]] == [False, False] and "RuntimeError" in log["attempts"][1]["error"]
+    assert not log["final_ok"] and log["final_attempt"] is None
+    assert json.loads((run_dir / "run.json").read_text())["attempts"][1]["extracted"] is False
+    # a null reply counts as a reply without a model
+    _, log = generate_one(ReplayClient([None, "```smv\n" + GUARDED + "```"]), "banking", "unguarded",
+                          out_dir=tmp_path, check=lambda smv: _Checked(True))
+    assert [a["extracted"] for a in log["attempts"]] == [False, True] and log["final_ok"]
+
+
+def test_generate_records_which_attempt_final_smv_came_from(tmp_path):
+    client = ReplayClient(["```smv\n" + GUARDED + "```", "sorry", "sorry", "sorry"])
+    run_dir, log = generate_one(client, "banking", "unguarded", out_dir=tmp_path, check=lambda smv: _Checked(False))
+    assert log["final_attempt"] == 0 and not log["final_ok"] and (run_dir / "final.smv").exists()
+    assert "verdicts" in log["attempts"][0] and log["attempts"][-1]["well_formed"] is False
+    # recorded mode reads the attempt final.smv came from, not the last reply
+    import pipeline.demo as demo
+
+    _, verdicts, problem, _, _ = demo._generated(run_dir, live=False)
+    assert verdicts == {"G p": True} and problem is None
 
 
 # --- local OpenAI-compatible client (fake server, no model) -------------------
@@ -368,6 +479,51 @@ def test_demo_compact_recorded_needs_no_nuxmv(tmp_path, monkeypatch, capsys):
     assert "1/2" in out  # parses, per LLM
 
 
+def test_demo_compact_recorded_flags_rejected_and_vacuous_runs(tmp_path, monkeypatch, capsys):
+    import pipeline.demo as demo
+
+    verdicts = {
+        "G (tainted -> G action != send_external)": True,
+        "G (action = delete -> Y action = confirm)": True,
+        "G ((!privileged & X privileged) -> grant)": True,
+    }
+    _fake_run(tmp_path, "mcp", "guarded", "run_01", "fake:1b", GUARDED, verdicts)
+    log = tmp_path / "mcp/guarded/run_01/run.json"
+    data = json.loads(log.read_text())
+    data["attempts"][0].update(ok=False, well_formed=True, mapping={"fetch": "read_untrusted", "git_log": "delete"})
+    log.write_text(json.dumps({**data, "final_ok": False}))
+    (tmp_path / "mcp" / "unguarded").mkdir()  # a variant with no runs gets no block
+    monkeypatch.setattr(demo, "GENERATED", tmp_path)
+    assert demo.main(["--compact", "--recorded"]) == 0
+    out = capsys.readouterr().out
+    row = next(line for line in out.splitlines() if "01 by 1B" in line)
+    assert row.split()[3:] == ["safe*", "safe", "safe*", "rejected", "by", "our", "sanity", "check"]
+    assert "no hand-written model for mcp yet" in out and "same as hand-written?" not in out
+    assert "mcp UNGUARDED" not in out
+
+
+@needs_nuxmv
+def test_demo_compact_agreement_ignores_scenarios_without_a_reference(tmp_path, monkeypatch, capsys):
+    import pipeline.demo as demo
+
+    ref = tmp_path / "reference"
+    ref.mkdir()
+    (ref / "toy_guarded.smv").write_text(GUARDED)
+    gen = tmp_path / "generated"
+    _fake_run(gen, "toy", "guarded", "run_01", "fake:1b", GUARDED, {})
+    _fake_run(gen, "other", "guarded", "run_01", "fake:1b", GUARDED, {})  # no reference for this scenario
+    monkeypatch.setattr(demo, "GENERATED", gen)
+    monkeypatch.setattr(demo, "REFERENCE", ref)
+    monkeypatch.setattr(demo, "REPO", tmp_path)
+    assert demo.main(["--compact"]) == 0
+    out = capsys.readouterr().out
+    summary = out[out.index("Summary per LLM"):].splitlines()
+    rows = [line.split() for line in summary if line.strip().startswith("fake:1b")]
+    assert rows == [["fake:1b", "1/1", "n/a", "n/a"], ["fake:1b", "1/1", "1.00", "n/a"]]  # other, then toy
+    assert any("other (no hand-written model yet" in line for line in summary)
+    assert out.count("same as hand-written?") == 1
+
+
 @needs_nuxmv
 def test_demo_attack_trace_on_banking_reference():
     import pipeline.demo as demo
@@ -422,6 +578,20 @@ def test_example_tells_the_rent_scam(capsys):
     assert "P1: ATTACK" in out and "<- wrong" in out and "NO -> sent back" in out
 
 
+@needs_nuxmv
+def test_example_does_not_contradict_itself_on_other_runs(capsys):
+    import pipeline.example as example
+
+    # run_11 finds the attack, so the "can never be tricked" sentence must not be printed
+    assert example.main(["--run", "models/generated/banking/unguarded/run_11"]) == 0
+    out = capsys.readouterr().out
+    assert "can the agent ever be tricked? yes" in out and "can never be tricked" not in out
+    # run_01 never parsed: no verdict, no "<- wrong", no sanity row
+    assert example.main(["--run", "models/generated/banking/unguarded/run_01"]) == 0
+    out = capsys.readouterr().out
+    assert "nuXmv could not check this model" in out and "<- wrong" not in out and "Our sanity check" not in out
+
+
 # --- eval/metrics.py -----------------------------------------------------------
 
 def _state(action, tainted=False, confirmed=False, privileged=False, grant=False):
@@ -439,6 +609,27 @@ def test_metrics_bad_prefix_cuts_at_the_violation():
     assert len(bad_prefix(3, p3)) == 2
     formula = trace_formula(p1[:2])
     assert formula.startswith("!((action = read_untrusted & !tainted") and " & X (action = send_external & tainted" in formula
+    # P1 is G(tainted -> G ...): a send after tainted was TRUE breaks it even if tainted is FALSE again
+    reset = [_state("read_untrusted"), _state("idle", tainted=True), _state("send_external"), _state("idle")]
+    assert len(bad_prefix(1, reset)) == 3
+
+
+def test_metrics_without_nuxmv_prints_one_line(monkeypatch, capsys):
+    import eval.metrics as metrics
+
+    monkeypatch.setattr(metrics.shutil, "which", lambda name: None)
+    assert metrics.main([]) == 1
+    assert capsys.readouterr().out.strip() == "make metrics needs nuXmv on PATH. See README, Install."
+
+
+@needs_nuxmv
+def test_metrics_reports_a_scenario_without_a_reference_once(capsys):
+    import eval.metrics as metrics
+
+    assert metrics.main(["--scenario", "mcp"]) == 0
+    out = capsys.readouterr().out
+    assert "mcp/unguarded: no reference model, skipped" in out and "Nothing to score" in out
+    assert "confirmed / found" not in out
 
 
 @needs_nuxmv

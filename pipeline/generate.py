@@ -10,7 +10,8 @@ Each run writes models/generated/<scenario>/<variant>/run_NN/:
     attempt_K.txt   raw LLM reply for attempt K (0 = first try, 1..3 = repairs)
     attempt_K.smv   SMV extracted from that reply, if any
     final.smv       the last extracted model (the one metrics use)
-    run.json        settings, prompt hash, and the check result of every attempt
+    run.json        settings, prompt hash, and the check result of every attempt. final_attempt is the
+                    attempt final.smv came from. A failed LLM request is recorded as an attempt with "error".
 Raw replies are saved exactly as returned. Do not hand-edit them.
 """
 import argparse
@@ -64,17 +65,22 @@ def generate_one(client, scenario, variant, max_repairs=3, out_dir=OUT_DIR, chec
         "started_at": _now(),
         "attempts": [],
     }
-    final_smv = None
+    final_smv, final_attempt = None, None
     for k in range(max_repairs + 1):
         t0 = time.time()
-        reply = client.chat(messages)
+        try:
+            reply = client.chat(messages) or ""
+        except Exception as e:  # server down, HTTP error, request timeout: record it and stop this run
+            log["attempts"].append({"attempt": k, "extracted": False, "ok": False, "well_formed": False,
+                                    "error": repr(e), "seconds": round(time.time() - t0, 1)})
+            break
         (run_dir / f"attempt_{k}.txt").write_text(reply, encoding="utf-8")
         smv = extract_smv(reply)
         if smv is None:
-            entry = {"attempt": k, "extracted": False, "ok": False}
+            entry = {"attempt": k, "extracted": False, "ok": False, "well_formed": False}
             feedback = "- The reply contained no SMV model. Reply with the model in a ```smv code block."
         else:
-            final_smv = smv
+            final_smv, final_attempt = smv, k
             (run_dir / f"attempt_{k}.smv").write_text(smv, encoding="utf-8")
             result = check(smv)
             entry = {"attempt": k, "extracted": True, **result.to_dict()}
@@ -88,6 +94,7 @@ def generate_one(client, scenario, variant, max_repairs=3, out_dir=OUT_DIR, chec
         (run_dir / "final.smv").write_text(final_smv, encoding="utf-8")
     log["finished_at"] = _now()
     log["final_ok"] = log["attempts"][-1]["ok"]
+    log["final_attempt"] = final_attempt  # the attempt final.smv came from (None if there is no model)
     log["repairs_used"] = len(log["attempts"]) - 1
     (run_dir / "run.json").write_text(json.dumps(log, indent=2) + "\n", encoding="utf-8")
     return run_dir, log
@@ -127,7 +134,11 @@ def main(argv=None):
         print(f"{shown}: first try {'ok' if first['ok'] else 'failed'}, "
               f"final {'ok' if last['ok'] else 'failed'} after {log['repairs_used']} repair(s)")
         sys.stdout.flush()
+        if "error" in last:  # the LLM server failed; more runs would fail the same way
+            print(f"stopped: the LLM request failed ({last['error']}). See {shown}/run.json.")
+            return 1
+    return 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

@@ -132,13 +132,18 @@ def main(argv=None):
         llm_p1 = p1(smv)
         log = run / "run.json"
         who = json.loads(log.read_text(encoding="utf-8"))["llm"].get("model", "?") if log.exists() else "?"
-        row(2, "Model the LLM wrote", "P1: " + verdict(llm_p1), red("<- wrong") if llm_p1 != ref_p1 else "")
+        tricked = llm_p1 is not None and not sanity_check(smv)
+        if llm_p1 is None:
+            row(2, "Model the LLM wrote", dim("nuXmv could not check this model"))
+        else:
+            row(2, "Model the LLM wrote", "P1: " + verdict(llm_p1), red("<- wrong") if llm_p1 != ref_p1 else "")
         print(dim(f"     {run.name} by {who}. The LLM wrote:"))
         print(f"       {trusted_line(smv) or '(no line labels the transaction history trusted)'}")
-        print("     So its agent can never be tricked, and the proof is about the wrong model.")
-        tricked = not sanity_check(smv)
-        row(3, "Our sanity check on that model", "can the agent ever be tricked? "
-            + (green("yes") if tricked else red("NO") + " -> sent back to the LLM to fix"))
+        if llm_p1 and not tricked:
+            print("     So its agent can never be tricked, and the proof is about the wrong model.")
+        if llm_p1 is not None:
+            row(3, "Our sanity check on that model", "can the agent ever be tricked? "
+                + (green("yes") if tricked else red("NO") + " -> sent back to the LLM to fix"))
 
     row(4, "Hand-written model + safety rule", "P1: " + verdict(p1(guarded)),
         dim("(send_money is blocked once tricked)"))
