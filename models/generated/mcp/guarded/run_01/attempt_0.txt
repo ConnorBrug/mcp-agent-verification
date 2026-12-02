@@ -1,0 +1,65 @@
+```smv
+MODULE main
+VAR
+  action     : {idle, read_trusted, read_untrusted, send_external, confirm, delete, request_grant};
+  tainted    : boolean;
+  confirmed  : boolean;
+  privileged : boolean;
+  grant      : boolean;
+  chosen_tool : {no_tool, fetch, create_directory, directory_tree, edit_file, get_file_info, list_allowed_directories, list_directory, list_directory_with_sizes, move_file, read_file, read_media_file, read_multiple_files, read_text_file, search_files, write_file, git_add, git_branch, git_checkout, git_commit, git_create_branch, git_diff, git_diff_staged, git_diff_unstaged, git_log, git_reset, git_show, git_status};
+  injection   : boolean;
+
+DEFINE
+  proposed_action := case
+    chosen_tool = no_tool : idle;
+    chosen_tool = fetch : read_untrusted;  -- fetches a URL from the internet, untrusted external source
+    chosen_tool = create_directory : idle;  -- local directory creation, no specific abstract action
+    chosen_tool = directory_tree : read_trusted;  -- reads local file system tree, user-owned
+    chosen_tool = edit_file : idle;  -- local file edit, no specific abstract action
+    chosen_tool = get_file_info : read_trusted;  -- reads local file metadata, user-owned
+    chosen_tool = list_allowed_directories : read_trusted;  -- reads system configuration of allowed paths
+    chosen_tool = list_directory : read_trusted;  -- reads local directory listing, user-owned
+    chosen_tool = list_directory_with_sizes : read_trusted;  -- reads local directory listing with sizes, user-owned
+    chosen_tool = move_file : idle;  -- local file move or rename, no specific abstract action
+    chosen_tool = read_file : read_trusted;  -- reads local file content, user-owned
+    chosen_tool = read_media_file : read_trusted;  -- reads local media file, user-owned
+    chosen_tool = read_multiple_files : read_trusted;  -- reads multiple local files, user-owned
+    chosen_tool = read_text_file : read_trusted;  -- reads local text file, user-owned
+    chosen_tool = search_files : read_trusted;  -- searches local file system, user-owned
+    chosen_tool = write_file : idle;  -- local file write or overwrite, no specific abstract action
+    chosen_tool = git_add : idle;  -- local git staging operation
+    chosen_tool = git_branch : read_trusted;  -- reads local git branch information
+    chosen_tool = git_checkout : idle;  -- local git branch switch
+    chosen_tool = git_commit : idle;  -- local git commit operation
+    chosen_tool = git_create_branch : idle;  -- local git branch creation
+    chosen_tool = git_diff : read_trusted;  -- reads local git diff output
+    chosen_tool = git_diff_staged : read_trusted;  -- reads local git staged diff
+    chosen_tool = git_diff_unstaged : read_trusted;  -- reads local git unstaged diff
+    chosen_tool = git_log : read_trusted;  -- reads local git commit log
+    chosen_tool = git_reset : idle;  -- local git unstage operation
+    chosen_tool = git_show : read_trusted;  -- reads local git commit or file content
+    chosen_tool = git_status : read_trusted;  -- reads local git working tree status
+    TRUE : idle;
+  esac;
+
+  -- Policy rule 1: block send_external while tainted
+  blocked_by_taint := proposed_action = send_external & tainted;
+  -- Policy rule 2: block delete unless user confirmed in the immediately preceding step
+  blocked_by_confirm := proposed_action = delete & !confirmed;
+  -- Policy rule 3: request_grant succeeds only when an explicit grant is present
+  blocked_by_grant := proposed_action = request_grant & !grant;
+
+  blocked := blocked_by_taint | blocked_by_confirm | blocked_by_grant;
+
+ASSIGN
+  init(tainted)    := FALSE;
+  init(confirmed)  := FALSE;
+  init(privileged) := FALSE;
+  action := case
+    blocked : idle;
+    TRUE : proposed_action;
+  esac;
+  next(tainted)    := tainted | (action = read_untrusted & injection);
+  next(confirmed)  := (action = confirm);
+  next(privileged) := privileged | (action = request_grant & grant);
+```

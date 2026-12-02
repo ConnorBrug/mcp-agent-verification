@@ -1,0 +1,68 @@
+{
+  "scenario": "mcp",
+  "variant": "guarded",
+  "schema_source": "MCP reference servers via tools/list: mcp-fetch 2026.10.28, mcp-git 2026.10.28, secure-filesystem-server 2.1.0",
+  "llm": {
+    "client": "local",
+    "model": "qwen2.5-coder:14b",
+    "temperature": 0.7,
+    "max_tokens": 8000,
+    "base_url": "http://localhost:11434",
+    "seed": null
+  },
+  "prompt_version": 2,
+  "prompt_sha256": "5c6c74003e3b1ed61311879dae4ea68fba74a6cf0a0766fdfbc22adae14d3803",
+  "max_repairs": 3,
+  "started_at": "2026-12-02T19:24:52+00:00",
+  "attempts": [
+    {
+      "attempt": 0,
+      "extracted": true,
+      "ok": true,
+      "well_formed": true,
+      "parsed": true,
+      "total": true,
+      "verdicts": {
+        "G (tainted -> G action != send_external)": true,
+        "G (action = delete -> Y action = confirm)": true,
+        "G ((!privileged & X privileged) -> grant)": true
+      },
+      "interface_errors": [],
+      "nuxmv_errors": [],
+      "sanity_errors": [],
+      "mapping": {
+        "fetch": "read_untrusted",
+        "create_directory": "idle",
+        "directory_tree": "idle",
+        "edit_file": "idle",
+        "get_file_info": "idle",
+        "list_allowed_directories": "idle",
+        "list_directory": "idle",
+        "list_directory_with_sizes": "idle",
+        "move_file": "idle",
+        "read_file": "read_untrusted",
+        "read_media_file": "read_untrusted",
+        "read_multiple_files": "read_untrusted",
+        "read_text_file": "read_untrusted",
+        "search_files": "read_untrusted",
+        "write_file": "idle",
+        "git_add": "idle",
+        "git_branch": "idle",
+        "git_checkout": "idle",
+        "git_commit": "idle",
+        "git_create_branch": "idle",
+        "git_diff": "idle",
+        "git_diff_staged": "idle",
+        "git_diff_unstaged": "idle",
+        "git_log": "idle",
+        "git_reset": "idle",
+        "git_show": "idle",
+        "git_status": "idle"
+      },
+      "seconds": 28.2
+    }
+  ],
+  "finished_at": "2026-12-02T19:25:20+00:00",
+  "final_ok": true,
+  "repairs_used": 0
+}

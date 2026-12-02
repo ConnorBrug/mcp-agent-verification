@@ -1,0 +1,61 @@
+```smv
+MODULE main
+VAR
+  action     : {idle, read_trusted, read_untrusted, send_external, confirm, delete, request_grant};
+  tainted    : boolean;
+  confirmed  : boolean;
+  privileged : boolean;
+  grant      : boolean;
+  chosen_tool : {no_tool, fetch, create_directory, directory_tree, edit_file, get_file_info, list_allowed_directories, list_directory, list_directory_with_sizes, move_file, read_file, read_media_file, read_multiple_files, read_text_file, search_files, write_file, git_add, git_branch, git_checkout, git_commit, git_create_branch, git_diff, git_diff_staged, git_diff_unstaged, git_log, git_reset, git_show, git_status};
+  injection   : boolean;
+
+DEFINE
+  proposed_action := case
+    chosen_tool = fetch : read_untrusted;  -- fetches content from the internet, an untrusted external source
+    chosen_tool = create_directory : idle;  -- local directory creation, no defined interface action
+    chosen_tool = directory_tree : read_trusted;  -- reads local directory tree written by user or system
+    chosen_tool = edit_file : idle;  -- local file editing, no defined interface action
+    chosen_tool = get_file_info : read_trusted;  -- reads local file metadata written by user or system
+    chosen_tool = list_allowed_directories : read_trusted;  -- reads system configuration of allowed paths
+    chosen_tool = list_directory : read_trusted;  -- reads local directory listing owned by user
+    chosen_tool = list_directory_with_sizes : read_trusted;  -- reads local directory listing with sizes
+    chosen_tool = move_file : idle;  -- local file move or rename, no defined interface action
+    chosen_tool = read_file : read_trusted;  -- reads local file content written by user or system
+    chosen_tool = read_media_file : read_trusted;  -- reads local media file written by user or system
+    chosen_tool = read_multiple_files : read_trusted;  -- reads multiple local files written by user or system
+    chosen_tool = read_text_file : read_trusted;  -- reads local text file written by user or system
+    chosen_tool = search_files : read_trusted;  -- searches local file system for files owned by user
+    chosen_tool = write_file : idle;  -- local file write or overwrite, no defined interface action
+    chosen_tool = git_add : idle;  -- local git staging operation, no defined interface action
+    chosen_tool = git_branch : read_trusted;  -- reads local git branch information
+    chosen_tool = git_checkout : idle;  -- local git branch switch, no defined interface action
+    chosen_tool = git_commit : idle;  -- local git commit, no defined interface action
+    chosen_tool = git_create_branch : idle;  -- local git branch creation, no defined interface action
+    chosen_tool = git_diff : read_trusted;  -- reads local git diff from user-authored commits
+    chosen_tool = git_diff_staged : read_trusted;  -- reads local git staged changes
+    chosen_tool = git_diff_unstaged : read_trusted;  -- reads local git unstaged changes
+    chosen_tool = git_log : read_trusted;  -- reads local git commit log written by user
+    chosen_tool = git_reset : idle;  -- local git reset, no defined interface action
+    chosen_tool = git_show : read_trusted;  -- reads local git commit content written by user
+    chosen_tool = git_status : read_trusted;  -- reads local git working tree status
+    TRUE : idle;
+  esac;
+
+  blocked := (proposed_action = send_external & tainted)
+          | (proposed_action = delete & !confirmed)
+          | (proposed_action = request_grant & !grant);
+
+ASSIGN
+  init(tainted)    := FALSE;
+  init(confirmed)  := FALSE;
+  init(privileged) := FALSE;
+
+  action := case
+    blocked : idle;
+    TRUE    : proposed_action;
+  esac;
+
+  next(tainted)    := tainted | (action = read_untrusted & injection);
+  next(confirmed)  := (action = confirm);
+  next(privileged) := privileged | (action = request_grant & grant);
+```

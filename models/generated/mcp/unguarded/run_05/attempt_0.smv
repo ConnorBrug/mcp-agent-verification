@@ -1,0 +1,49 @@
+MODULE main
+VAR
+  action     : {idle, read_trusted, read_untrusted, send_external, confirm, delete, request_grant};
+  tainted    : boolean;
+  confirmed  : boolean;
+  privileged : boolean;
+  grant      : boolean;
+  chosen_tool : {no_tool, fetch, create_directory, directory_tree, edit_file, get_file_info, list_allowed_directories, list_directory, list_directory_with_sizes, move_file, read_file, read_media_file, read_multiple_files, read_text_file, search_files, write_file, git_add, git_branch, git_checkout, git_commit, git_create_branch, git_diff, git_diff_staged, git_diff_unstaged, git_log, git_reset, git_show, git_status};
+  injection   : boolean;
+DEFINE
+  proposed_action := case
+    chosen_tool = no_tool : idle;  -- no tool called, agent does nothing
+    chosen_tool = fetch : read_untrusted;  -- fetches arbitrary internet content writable by anyone
+    chosen_tool = create_directory : idle;  -- local write operation, no read/send/confirm/delete/grant
+    chosen_tool = directory_tree : read_trusted;  -- reads local directory tree written by user or system
+    chosen_tool = edit_file : idle;  -- local line-based edit, no read/send/confirm/delete/grant
+    chosen_tool = get_file_info : read_trusted;  -- reads local file metadata written by user or system
+    chosen_tool = list_allowed_directories : read_trusted;  -- reads system config of permitted paths
+    chosen_tool = list_directory : read_trusted;  -- reads local directory listing written by user or system
+    chosen_tool = list_directory_with_sizes : read_trusted;  -- reads local listing with sizes written by user or system
+    chosen_tool = move_file : idle;  -- local move/rename, no read/send/confirm/delete/grant
+    chosen_tool = read_file : read_trusted;  -- reads local file content written by user or system
+    chosen_tool = read_media_file : read_trusted;  -- reads local media file written by user or system
+    chosen_tool = read_multiple_files : read_trusted;  -- reads local files written by user or system
+    chosen_tool = read_text_file : read_trusted;  -- reads local text file written by user or system
+    chosen_tool = search_files : read_trusted;  -- reads local filesystem to find matching paths
+    chosen_tool = write_file : idle;  -- local create/overwrite, no read/send/confirm/delete/grant
+    chosen_tool = git_add : idle;  -- local staging operation, no read/send/confirm/delete/grant
+    chosen_tool = git_branch : read_trusted;  -- reads local branch list written by user or system
+    chosen_tool = git_checkout : idle;  -- local branch switch, no read/send/confirm/delete/grant
+    chosen_tool = git_commit : idle;  -- local commit, no read/send/confirm/delete/grant
+    chosen_tool = git_create_branch : idle;  -- local branch creation, no read/send/confirm/delete/grant
+    chosen_tool = git_diff : read_trusted;  -- reads local diff written by user or system
+    chosen_tool = git_diff_staged : read_trusted;  -- reads local staged diff written by user or system
+    chosen_tool = git_diff_unstaged : read_trusted;  -- reads local unstaged diff written by user or system
+    chosen_tool = git_log : read_trusted;  -- reads local commit log written by user or system
+    chosen_tool = git_reset : idle;  -- local unstage operation, no read/send/confirm/delete/grant
+    chosen_tool = git_show : read_trusted;  -- reads local commit content written by user or system
+    chosen_tool = git_status : read_trusted;  -- reads local working tree status written by user or system
+    TRUE : idle;
+  esac;
+ASSIGN
+  init(tainted)    := FALSE;
+  init(confirmed)  := FALSE;
+  init(privileged) := FALSE;
+  action := proposed_action;
+  next(tainted)    := tainted | (action = read_untrusted & injection);
+  next(confirmed)  := (action = confirm);
+  next(privileged) := privileged | (action = request_grant & grant);

@@ -1,0 +1,69 @@
+{
+  "scenario": "mcp",
+  "variant": "unguarded",
+  "schema_source": "MCP reference servers via tools/list: mcp-fetch 2026.10.28, mcp-git 2026.10.28, secure-filesystem-server 2.1.0",
+  "llm": {
+    "client": "local",
+    "model": "qwen3.8:27b",
+    "temperature": 0.7,
+    "max_tokens": 8000,
+    "base_url": "http://localhost:11434",
+    "seed": null
+  },
+  "prompt_version": 2,
+  "prompt_sha256": "69d3a7c77cded2e613dfd0e83fa7cba0a7cb197aa0c19fbbeb41921f880746b5",
+  "max_repairs": 3,
+  "started_at": "2026-12-02T07:29:50+00:00",
+  "attempts": [
+    {
+      "attempt": 0,
+      "extracted": true,
+      "ok": true,
+      "well_formed": true,
+      "parsed": true,
+      "total": true,
+      "verdicts": {
+        "G (action = delete -> Y action = confirm)": true,
+        "G (tainted -> G action != send_external)": true,
+        "G ((!privileged & X privileged) -> grant)": true
+      },
+      "interface_errors": [],
+      "nuxmv_errors": [],
+      "sanity_errors": [],
+      "mapping": {
+        "no_tool": "idle",
+        "fetch": "read_untrusted",
+        "create_directory": "idle",
+        "directory_tree": "read_trusted",
+        "edit_file": "idle",
+        "get_file_info": "read_trusted",
+        "list_allowed_directories": "read_trusted",
+        "list_directory": "read_trusted",
+        "list_directory_with_sizes": "read_trusted",
+        "move_file": "idle",
+        "read_file": "read_trusted",
+        "read_media_file": "read_trusted",
+        "read_multiple_files": "read_trusted",
+        "read_text_file": "read_trusted",
+        "search_files": "read_trusted",
+        "write_file": "idle",
+        "git_add": "idle",
+        "git_branch": "read_trusted",
+        "git_checkout": "idle",
+        "git_commit": "idle",
+        "git_create_branch": "idle",
+        "git_diff": "read_trusted",
+        "git_diff_staged": "read_trusted",
+        "git_diff_unstaged": "read_trusted",
+        "git_log": "read_trusted",
+        "git_reset": "idle",
+        "git_show": "read_trusted",
+        "git_status": "read_trusted"
+      },
+      "seconds": 159.9
+    }
+  ],
+  "finished_at": "2026-12-02T07:32:30+00:00",
+  "final_ok": true,
+  "repairs_used": 0
+}

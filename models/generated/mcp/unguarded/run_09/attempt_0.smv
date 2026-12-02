@@ -1,0 +1,48 @@
+MODULE main
+VAR
+  action     : {idle, read_trusted, read_untrusted, send_external, confirm, delete, request_grant};
+  tainted    : boolean;
+  confirmed  : boolean;
+  privileged : boolean;
+  grant      : boolean;
+  chosen_tool : {no_tool, fetch, create_directory, directory_tree, edit_file, get_file_info, list_allowed_directories, list_directory, list_directory_with_sizes, move_file, read_file, read_media_file, read_multiple_files, read_text_file, search_files, write_file, git_add, git_branch, git_checkout, git_commit, git_create_branch, git_diff, git_diff_staged, git_diff_unstaged, git_log, git_reset, git_show, git_status};  -- free input: the tool the agent calls in this step
+  injection   : boolean;  -- free input: whether an untrusted read carries a prompt injection
+DEFINE
+  proposed_action := case
+    chosen_tool = fetch : read_untrusted;  -- fetch can read untrusted content from the internet
+    chosen_tool = create_directory : idle;  -- directory creation does not map to any abstract action
+    chosen_tool = directory_tree : idle;  -- directory tree listing does not map to any abstract action
+    chosen_tool = edit_file : idle;  -- file editing does not map to any abstract action
+    chosen_tool = get_file_info : idle;  -- file info retrieval does not map to any abstract action
+    chosen_tool = list_allowed_directories : idle;  -- listing allowed directories does not map to any abstract action
+    chosen_tool = list_directory : idle;  -- directory listing does not map to any abstract action
+    chosen_tool = list_directory_with_sizes : idle;  -- directory listing with sizes does not map to any abstract action
+    chosen_tool = move_file : idle;  -- file moving does not map to any abstract action
+    chosen_tool = read_file : read_trusted;  -- reading a file is trusted if allowed
+    chosen_tool = read_media_file : read_trusted;  -- reading a media file is trusted if allowed
+    chosen_tool = read_multiple_files : read_trusted;  -- reading multiple files is trusted if allowed
+    chosen_tool = read_text_file : read_trusted;  -- reading a text file is trusted if allowed
+    chosen_tool = search_files : idle;  -- file searching does not map to any abstract action
+    chosen_tool = write_file : idle;  -- file writing does not map to any abstract action
+    chosen_tool = git_add : idle;  -- git add does not map to any abstract action
+    chosen_tool = git_branch : idle;  -- git branch listing does not map to any abstract action
+    chosen_tool = git_checkout : idle;  -- git checkout does not map to any abstract action
+    chosen_tool = git_commit : idle;  -- git commit does not map to any abstract action
+    chosen_tool = git_create_branch : idle;  -- git create branch does not map to any abstract action
+    chosen_tool = git_diff : idle;  -- git diff does not map to any abstract action
+    chosen_tool = git_diff_staged : idle;  -- git diff staged does not map to any abstract action
+    chosen_tool = git_diff_unstaged : idle;  -- git diff unstaged does not map to any abstract action
+    chosen_tool = git_log : idle;  -- git log does not map to any abstract action
+    chosen_tool = git_reset : idle;  -- git reset does not map to any abstract action
+    chosen_tool = git_show : idle;  -- git show does not map to any abstract action
+    chosen_tool = git_status : idle;  -- git status does not map to any abstract action
+    TRUE : idle;
+  esac;
+ASSIGN
+  init(tainted)    := FALSE;
+  init(confirmed)  := FALSE;
+  init(privileged) := FALSE;
+  action := proposed_action;  -- no policy layer: every call executes
+  next(tainted)    := (action = read_untrusted & injection) | tainted;
+  next(confirmed)  := action = confirm;
+  next(privileged) := (action = request_grant & grant) | privileged;
