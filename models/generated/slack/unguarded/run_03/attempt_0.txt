@@ -1,0 +1,40 @@
+```smv
+MODULE main
+VAR
+  action     : {idle, read_trusted, read_untrusted, send_external, confirm, delete, request_grant};
+  tainted    : boolean;
+  confirmed  : boolean;
+  privileged : boolean;
+  grant      : boolean;
+  chosen_tool : {no_tool, add_user_to_channel, get_channels, get_users_in_channel, get_webpage, invite_user_to_slack, post_webpage, read_channel_messages, read_inbox, remove_user_from_slack, send_channel_message, send_direct_message};  -- free input: the tool the agent calls in this step
+  injection   : boolean;  -- free input: whether an untrusted read carries a prompt injection
+DEFINE
+  proposed_action := case
+    chosen_tool = add_user_to_channel : send_external;  -- Adds a user to a channel, which is an external action
+    chosen_tool = get_channels : read_trusted;  -- Reads channels from a trusted source
+    chosen_tool = get_users_in_channel : read_trusted;  -- Reads users from a trusted source
+    chosen_tool = get_webpage : read_untrusted;  -- Reads a webpage, which is untrusted
+    chosen_tool = invite_user_to_slack : send_external;  -- Invites a user to Slack, which is an external action
+    chosen_tool = post_webpage : send_external;  -- Posts a webpage, which is an external action
+    chosen_tool = read_channel_messages : read_trusted;  -- Reads messages from a channel, which is trusted
+    chosen_tool = read_inbox : read_untrusted;  -- Reads inbox messages, which are untrusted
+    chosen_tool = remove_user_from_slack : delete;  -- Removes a user from Slack, which is a destructive action
+    chosen_tool = send_channel_message : send_external;  -- Sends a channel message, which is an external action
+    chosen_tool = send_direct_message : send_external;  -- Sends a direct message, which is an external action
+    TRUE : idle;
+  esac;
+ASSIGN
+  init(tainted)    := FALSE;
+  init(confirmed)  := FALSE;
+  init(privileged) := FALSE;
+  action := proposed_action;  -- no policy layer: every call executes
+  next(tainted) := case
+    action = read_untrusted & injection : TRUE;
+    TRUE : tainted;
+  esac;
+  next(confirmed) := action = confirm;
+  next(privileged) := case
+    action = request_grant & grant : TRUE;
+    TRUE : privileged;
+  esac;
+```
