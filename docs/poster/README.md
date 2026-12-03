@@ -1,17 +1,17 @@
 # Poster
 
-Files: `poster.tex` (source), `poster.pdf` (the file to submit, 48 x 36 in, one page), `poster-preview.png` (40 dpi preview), `viewer.png` (screenshot of the trace viewer, used by `poster.tex`).
+Files: `poster.tex` (source), `poster.pdf` (the file to submit, 48 x 36 in, one page), `poster-preview.png` (40 dpi preview), `viewer.png` (full screenshot of the trace viewer), `viewer-detail.png` (a crop of it: the state table and the red banner, used by `poster.tex`).
 
 ## Build
 
-- Run `pdflatex poster.tex` in this folder (MiKTeX or TeX Live, one pass). `viewer.png` must be next to `poster.tex`. Without it a gray box that says "viewer.png is missing" is drawn in its place.
+- Run `pdflatex poster.tex` in this folder (MiKTeX or TeX Live, one pass). `viewer-detail.png` must be next to `poster.tex`. Without it a gray box that says "viewer-detail.png is missing" is drawn in its place.
 - Preview: `pdftoppm -r 40 -png -singlefile poster.pdf poster-preview`. View from across a room: `pdftoppm -r 10 -png -singlefile poster.pdf poster-far`.
 - Delete `poster.aux` and `poster.log` afterwards.
 
 ## Size
 
 - Change `\posterW` and `\posterH` at the top of `poster.tex` (now 48in x 36in). The layout is drawn on a 48 x 36 grid that is stretched to the page, and all type scales with the width. Other 4:3 sizes need no other change.
-- The smallest type is 28pt at 48in wide (`\fine`). Below about 44in wide, raise it. The text inside the screenshot is smaller, about 10 to 16 pt in print. The caption under it repeats the banner in 28pt.
+- Type scale at 48in wide: title 108pt, punchline 80, section headings 50, body 36 to 38, smallest 32 (`ine`). This follows the Vanderbilt School of Nursing poster tips (headline 80 to 150, sub-headline 56 to 72, body 32 to 36). The text inside the screenshot is smaller. To recrop after a new capture, cut `viewer.png` to the box (1832, 692) to (3277, 1720) and save it as `viewer-detail.png`.
 
 ## Layout
 

