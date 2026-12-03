@@ -166,7 +166,7 @@
   {\fs{34}\bfseries\href{\demourl}{Live demo: scan or click}\par}\vspace{0.12\U}
   {\fine\href{\repourl}{\act{github.com/ConnorBrug/}}\par\href{\repourl}{\act{mcp-agent-verification}}\par}\vspace{0.12\U}
   {\fine\textbf{Run it:} \act{make example}\par}
-  {\fine 119 tests pass\par}
+  {\fine 157 tests pass\par}
   \end{minipage}};
 
 % ---- need, objective, why it matters ------------------------------------------------------
@@ -384,9 +384,10 @@
 
 % real tool calls
 \pbox{22.3}{10.6}{13.6}{8.7}{Real tool calls}{%
-  \textbf{Banking.} {\color{good}\textbf{10 of 10}} attacks nuXmv found in LLM-written models
-  are {\color{good}\textbf{reproduced}} on AgentDojo's real tools.\par\vspace{0.16\U}
-  \textbf{Real MCP servers.} nuXmv finds a P1 violation in our hand-written model:\par\vspace{0.1\U}
+  \textbf{AgentDojo, 4 suites.} Our models' counterexamples are {\color{good}\textbf{reproduced}}
+  on the real tools: P1 {\color{good}\textbf{4 of 4}}, P2 {\color{good}\textbf{3 of 3}}.
+  LLM-found attacks: {\color{good}\textbf{10 of 10}}.\par\vspace{0.16\U}
+  \textbf{MCP servers.} P1 violation in our model:\par\vspace{0.1\U}
   {\setlength{\fboxsep}{0.2\U}\colorbox{ink}{\begin{minipage}{\dimexpr\linewidth-0.4\U\relax}\raggedright
   \fine\color{white}
   \act{1\ \ read\_text\_file notes.md}\par
