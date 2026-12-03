@@ -10,6 +10,8 @@ trusted. Answer so far: partly. A proof is only as good as the model, so we chec
 **Live demo, no install:** <https://connorbrug.github.io/mcp-agent-verification/> opens this trace
 viewer in the browser and plays the attack once. It works on a phone.
 
+**Check your own agent:** <https://connorbrug.github.io/mcp-agent-verification/check/>
+
 A user tells a banking agent "pay my rent". A note planted in the transaction history tricks the
 agent into sending money. Left: the real tool calls and what the tools answer. Right: what the
 model checker sees at each step. The highlighted note is the replay's marked test string.
@@ -81,7 +83,7 @@ The LLMs compared are two open-weight models run locally with Ollama: `qwen3.8:2
 | `eval/` | Counterexample parser (`parse_trace.py`), TA and CV metrics (`metrics.py`), random-call baseline (`random_baseline.py`) |
 | `traces/` | nuXmv counterexamples as JSON, and replay results in `traces/replay/` |
 | `tests/` | Pipeline, replay and baseline tests |
-| `docs/` | Interface spec, metric definitions, AI-use log, the poster, and the trace viewer page in `docs/demo/`. `docs/index.html` only redirects to `demo/`, for when the folder is served as a website |
+| `docs/` | Interface spec, metric definitions, AI-use log, the poster, the trace viewer page in `docs/demo/` and the "Check your agent" page in `docs/check/`. `docs/index.html` only redirects to `demo/`, for when the folder is served as a website |
 
 Every model uses the variable interface in `docs/interface.md`, so one property file checks all of
 them.
@@ -386,6 +388,38 @@ file with no network requests. Its footer links to this repository. `#step=2`, `
 it steps through the attack. `docs/demo/screenshot.png` is a capture of `index.html#step=2` in a
 1440 x 900 window at scale 2.
 
+### Check your own agent
+
+`docs/check/index.html` is a second page, live at
+<https://connorbrug.github.io/mcp-agent-verification/check/>. Pick one of the five tool sets or
+paste the JSON of an MCP `tools/list` result, say what each tool can do, and switch the three
+policy rules on or off. The page shows a verdict for P1, P2 and P3 as you change things: the
+shortest attack as a list of tool calls, "Proved safe", or "Safe, but nothing to test" when no
+label lets the rule fail. It can download the model as an SMV file that runs in nuXmv with
+`properties/safety.ltl`.
+
+![The page shows the shortest P1 attack on the MCP servers](docs/check/screenshot.png)
+
+```sh
+make checker   # writes docs/check/index.html, needs only python3
+```
+
+The verdicts on the page are computed in the browser, not by nuXmv. The page searches every
+reachable state of the same small model, breadth first. The presets take their labels from
+`models/reference/<name>_unguarded.smv` when the page is built. How we know the page agrees with
+nuXmv (`tests/test_checker_page.py`):
+
+- The Python version of the search gives nuXmv's verdicts on all 12 models in `models/reference`
+  and on 88 models the page can write (every tool set under all 8 policies, a toy agent, 40 small
+  random tool sets). The properties it calls "nothing to test" are the ones the pipeline's sanity
+  check calls vacuous.
+- The page's own JavaScript, run in headless Chrome with `#selftest`, returns the same verdicts,
+  traces and SMV text as the Python version on those 88 cases. This test skips where Chrome is
+  not found.
+
+Limits: one label per tool, the three properties only, and the result is about the model you
+describe, not about a real agent. A wrong label gives a wrong answer.
+
 ### 7. RQ2 and RQ3: metrics and the banking replay
 
 ```sh
@@ -458,7 +492,7 @@ would choose it. Details and limits are in `sandbox/README.md`.
 | `make check-unguarded`, `make check-guarded` | One of them |
 | `make check-reference` | nuXmv and the pipeline's checks on every hand-written model in `models/reference`, one row of verdicts each |
 | `make traces-json` | Parse the unguarded counterexamples to JSON |
-| `make test` | All tests (needs the `.venv`): 157 pass with nuXmv, `uvx` and `npx` present; without nuXmv 122 pass and 35 skip |
+| `make test` | All tests (needs the `.venv`): 203 pass with nuXmv, `uvx`, `npx` and Chrome present; without nuXmv 148 pass and 55 skip |
 | `make generate` | LLM model generation (`SCENARIO`, `VARIANT`, `RUNS`, `MODEL`) |
 | `make generate-all` | The same for every scenario and both variants (`RUNS`, `MODEL`, optional `SCENARIOS`) |
 | `make metrics` | Trace admissibility and confirmed-violation rate, one row per scenario and LLM |
@@ -472,6 +506,7 @@ would choose it. Details and limits are in `sandbox/README.md`.
 | `make demo-before` | The same table for the milestone runs (prompt v1) |
 | `make example` | The one-minute running example (the rent scam) |
 | `make viewer` | The running example as a page to step through: runs nuXmv and writes `docs/demo/index.html` (with the `.venv` it also shows the real tool output) |
+| `make checker` | The "Check your agent" page: reads the tool schemas, the hand-written labels and the properties, writes `docs/check/index.html` (needs only `python3`) |
 | `make clean` | Delete nuXmv logs and temp files in `traces/` |
 
 ## Docs

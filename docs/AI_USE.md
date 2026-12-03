@@ -88,7 +88,8 @@ Entry format:
 - **Who ran it:** Connor Brugger.
 - **What it produced:** The poster draft in `docs/poster/`, `sandbox/replay_mcp.py`,
   `sandbox/replay_llm_attacks.py`, `eval/random_baseline.py` and their result files in
-  `traces/replay/`, the trace viewer (`pipeline/viewer.py`, `docs/demo/`), and test and README
+  `traces/replay/`, the trace viewer (`pipeline/viewer.py`, `docs/demo/`), the "Check your agent"
+  page (`pipeline/checker_page.py`, `docs/check/`), and test and README
   updates. Later the same day: README and metric text for the hand-written mcp, slack, travel and
   workspace models, one row per scenario in `eval/metrics.py`, and `make check-reference`. On
   2026-12-03: `sandbox/replay_suites.py` (`make replay-suites`) and its result file

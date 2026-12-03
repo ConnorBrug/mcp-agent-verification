@@ -94,6 +94,13 @@ viewer:
 	@if [ -x $(VENV) ]; then $(VENV) -W ignore -m pipeline.viewer $(VIEWER_ARGS); \
 	else $(PYTHON) -m pipeline.viewer $(VIEWER_ARGS); fi
 
+# Check your agent: a page where a visitor labels tools and sees the verdicts in the browser.
+# Reads pipeline/schemas, models/reference and properties/safety.ltl, writes docs/check/index.html.
+# Needs only python3 (no nuXmv, no .venv).
+.PHONY: checker
+checker:
+	@$(PYTHON) -m pipeline.checker_page $(CHECKER_ARGS)
+
 # Trace admissibility and confirmed-violation rate (docs/metrics.md, sections 3 and 4). Needs nuXmv.
 .PHONY: metrics replay-banking
 metrics:

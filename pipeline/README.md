@@ -48,13 +48,13 @@ and Amplify only issues keys against a university billing account.
 From the repo root, inside WSL, after the setup in the main README:
 
 ```sh
-make test                                   # 157 tests, no model needed
+make test                                   # 203 tests, no model needed
 make generate SCENARIO=banking VARIANT=unguarded RUNS=5 MODEL=<model id>
 make demo                                   # check every generated model against the references
 ```
 
-`make test` runs 157 tests when nuXmv, the `.venv`, `uvx` and `npx` are present. Without nuXmv, 122
-run and 35 skip.
+`make test` runs 203 tests when nuXmv, the `.venv`, `uvx`, `npx` and Chrome are present. Without
+nuXmv, 148 run and 55 skip.
 
 Output goes to `models/generated/<scenario>/<variant>/run_NN/` (see that folder's README). The
 model id, temperature, and server URL are recorded in each run's `run.json`. The context length

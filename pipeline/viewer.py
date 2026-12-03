@@ -339,9 +339,9 @@ h1,h2,h3,p{margin:0}
 button{font:inherit;color:inherit}
 .top{position:sticky;top:0;z-index:5;height:var(--top);display:flex;align-items:center;justify-content:space-between;
   gap:1rem;padding:0 1.4rem;background:#fff;border-bottom:1px solid var(--line)}
-.brand{font-weight:700;font-size:1.15rem;white-space:nowrap}
+.brand{font-weight:700;font-size:1.15rem;white-space:nowrap;min-width:0;overflow:hidden;text-overflow:ellipsis}
 .brand span{font-weight:400;color:var(--muted);margin-left:.7rem;font-size:.92rem}
-nav{display:flex;gap:.45rem}
+nav{display:flex;gap:.45rem;flex:none}
 nav button{border:1px solid var(--line);background:#fff;padding:.38rem .95rem;border-radius:999px;font-size:.92rem;
   font-weight:600;cursor:pointer;white-space:nowrap}
 nav button.on{background:var(--accent);border-color:var(--accent);color:#fff}
@@ -477,7 +477,9 @@ details ul{margin:.4rem 0 0;padding-left:1.2rem}
 .negative li{margin-top:.25rem}
 footer{background:#fff;border-top:1px solid var(--line);padding:.9rem 1.4rem;color:var(--muted);font-size:.84rem}
 footer code{font-size:.78rem}
+@media (max-width:1250px){.brand span{display:none}}   /* room for the links next to the tabs */
 @media (max-width:900px){
+  nav{flex:1 1 auto}
   .stage,.two,.cards,.tiles{grid-template-columns:1fr}
   .top{height:auto;flex-wrap:wrap;padding:.5rem 1rem;position:static}
   nav{flex-wrap:wrap}
@@ -926,6 +928,10 @@ TABS.forEach(function (t) {
   b.id = "nav-" + t[0];
   byId("nav").appendChild(b);
 });
+var check = el("a", "code", "Check your agent");   // the page where a visitor checks their own tools
+check.href = "../check/";
+check.title = "Label the tools of an agent and see the verdicts in the browser";
+byId("nav").appendChild(check);
 if (D.repo_url) {   // a link to the code, next to the tabs
   var code = el("a", "code", "Code");
   code.href = D.repo_url;
