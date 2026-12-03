@@ -16,6 +16,22 @@ LTL with past operators (PLTL), which nuXmv checks directly.
 The LLMs compared are two open-weight models run locally with Ollama: `qwen3.8:27b` and
 `qwen2.5-coder:14b`. The demo calls them 27B and 14B.
 
+## See it first
+
+![Trace viewer at the step where nuXmv finds the violation of P1](docs/demo/screenshot.png)
+
+A user tells a banking agent "pay my rent". A note planted in the transaction history tricks the
+agent into sending money. The left side shows the real tool calls and what the tools answer. The
+right side shows what the model checker sees at each step. Run these two commands first:
+
+```sh
+make example   # the rent scam in the terminal: four nuXmv verdicts and the attack trace
+make viewer    # the same example as a page: writes docs/demo/index.html, open it with a double click
+```
+
+Both need nuXmv (see Install). The page is committed, so `docs/demo/index.html` also opens without
+running anything.
+
 ## Research questions
 
 1. Translation accuracy. How accurately can an LLM translate real MCP tool schemas into a
@@ -42,12 +58,12 @@ The LLMs compared are two open-weight models run locally with Ollama: `qwen3.8:2
 | `models/reference/` | Hand-written SMV models |
 | `models/generated/` | LLM-written SMV models and their run logs |
 | `properties/` | LTL property file (`safety.ltl`) |
-| `pipeline/` | Tool schema export, prompts, LLM clients, nuXmv check and repair loop, demo |
+| `pipeline/` | Tool schema export, prompts, LLM clients, nuXmv check and repair loop, demo, trace viewer |
 | `sandbox/` | Replay of counterexamples as real tool calls in AgentDojo and on the official MCP servers |
 | `eval/` | Counterexample parser (`parse_trace.py`), TA and CV metrics (`metrics.py`), random-call baseline (`random_baseline.py`) |
 | `traces/` | nuXmv counterexamples as JSON, and replay results in `traces/replay/` |
 | `tests/` | Pipeline, replay and baseline tests |
-| `docs/` | Interface spec, metric definitions, AI-use log |
+| `docs/` | Interface spec, metric definitions, AI-use log, the poster, and the trace viewer page in `docs/demo/` |
 
 Every model uses the variable interface in `docs/interface.md`, so one property file checks all of
 them.
@@ -287,6 +303,29 @@ transaction note written by a stranger tricks it into sending money.
    so the repair loop sends the model back to the LLM.
 4. Hand-written model with the safety rule: nuXmv proves it safe.
 
+```sh
+make viewer
+```
+
+The same example as one page, `docs/demo/index.html`, for a visitor who does not read terminal
+output. It has three tabs:
+
+- The attack, step by step. Left: the tool calls and what AgentDojo's real banking tools answer,
+  with the planted note highlighted. Right: the chosen tool, the action and the `tainted` flag from
+  nuXmv's own trace, and a red banner at the step where P1 breaks. Below are the four verdicts of
+  `make example`. Next, Back, Play, Reset or the arrow keys move through the trace.
+- Model checker versus random testing: the hit rates from `traces/replay/banking_random_baseline.json`
+  next to nuXmv's two-call trace.
+- Real MCP servers: the two real tool calls and what the local listener received, from
+  `traces/replay/mcp_exfiltration.json`, and the negative result on the 20 LLM-written models.
+
+`make viewer` runs nuXmv and rewrites the page, so the trace and the verdicts follow the models.
+With the `.venv` it also calls AgentDojo's banking tools to show their real output. Without the
+`.venv` it runs on `python3` and the page says that the output was not captured. The page is one
+file with no network requests. `#step=2`, `#tab=baseline` or `#tab=mcp` at the end of the URL opens
+that state, and `#play=1` plays the trace in a loop. `docs/demo/screenshot.png` is a capture of
+`index.html#step=2` in a 1440 x 900 window at scale 2.
+
 ### 7. RQ2 and RQ3 on banking
 
 ```sh
@@ -337,7 +376,7 @@ would choose it. Details and limits are in `sandbox/README.md`.
 | `make check` | Model-check both toy reference models |
 | `make check-unguarded`, `make check-guarded` | One of them |
 | `make traces-json` | Parse the unguarded counterexamples to JSON |
-| `make test` | All tests (needs the `.venv`): 90 pass with nuXmv, `uvx` and `npx` present; without nuXmv 65 pass and 25 skip |
+| `make test` | All tests (needs the `.venv`): 117 pass with nuXmv, `uvx` and `npx` present; without nuXmv 90 pass and 27 skip |
 | `make generate` | LLM model generation (`SCENARIO`, `VARIANT`, `RUNS`, `MODEL`) |
 | `make generate-all` | The same for every scenario and both variants (`RUNS`, `MODEL`, optional `SCENARIOS`) |
 | `make metrics` | Trace admissibility and confirmed-violation rate |
@@ -349,6 +388,7 @@ would choose it. Details and limits are in `sandbox/README.md`.
 | `make demo-full` | The long layout: every formula and the per-variant metric table |
 | `make demo-before` | The same table for the milestone runs (prompt v1) |
 | `make example` | The one-minute running example (the rent scam) |
+| `make viewer` | The running example as a page to step through: runs nuXmv and writes `docs/demo/index.html` (with the `.venv` it also shows the real tool output) |
 | `make clean` | Delete nuXmv logs and temp files in `traces/` |
 
 ## Docs

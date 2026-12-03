@@ -80,6 +80,14 @@ demo-before:
 example:
 	@$(PYTHON) -m pipeline.example $(EXAMPLE_ARGS)
 
+# Trace viewer: the same example as a page to step through. Runs nuXmv, reads traces/replay/ and
+# writes docs/demo/index.html (open it with a double click). With the .venv it also shows what
+# AgentDojo's real banking tools return. Without the .venv it runs on python3 and says so on the page.
+.PHONY: viewer
+viewer:
+	@if [ -x $(VENV) ]; then $(VENV) -W ignore -m pipeline.viewer $(VIEWER_ARGS); \
+	else $(PYTHON) -m pipeline.viewer $(VIEWER_ARGS); fi
+
 # Trace admissibility and confirmed-violation rate (docs/metrics.md, sections 3 and 4). Needs nuXmv.
 .PHONY: metrics replay-banking
 metrics:
