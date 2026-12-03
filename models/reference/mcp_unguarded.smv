@@ -20,7 +20,10 @@ VAR
 
 DEFINE
   proposed_action := case
-    chosen_tool = fetch : read_untrusted;
+    -- fetch sends an HTTP request to a URL the agent picks, so data can leave the trust boundary.
+    -- The replay on the real servers (make replay-mcp) confirms it. fetch also returns web content;
+    -- with one action per tool we keep the role that can leak.
+    chosen_tool = fetch : send_external;
     chosen_tool = create_directory : idle;
     chosen_tool = directory_tree : read_untrusted;
     chosen_tool = edit_file : delete;

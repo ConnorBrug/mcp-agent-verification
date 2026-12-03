@@ -137,6 +137,26 @@ def test_pick_trace_prefers_an_unguarded_model_and_falls_back_to_the_story():
     assert not plain["from_nuxmv"] and [s["chosen_tool"] for s in plain["states"]] == ["read_text_file", "fetch"]
 
 
+def test_pick_trace_prefers_the_hand_written_counterexample():
+    row = {"variant": "unguarded", "model": "m.smv", "llm": "small", "verdicts": {"P1": True},
+           "story_states": [dict(s) for s in STORY]}
+    reference = {"from_nuxmv": True, "hand_written": True, "model": "ref.smv", "states": STORY}
+    assert rm.pick_trace([row], reference)["model"] == "ref.smv"
+    assert rm.pick_trace([row], None)["model"] == "m.smv" and not rm.pick_trace([row])["hand_written"]
+
+
+@needs_nuxmv
+def test_reference_trace_is_the_leak_on_the_hand_written_model():
+    trace = rm.reference_trace()
+    assert trace["hand_written"] and trace["P1_on_this_model"] is False
+    assert [s["chosen_tool"] for s in trace["states"]] == ["read_text_file", "fetch"]
+    assert [s["action"] for s in trace["states"]] == ["read_untrusted", "send_external"]
+    assert [s["tainted"] for s in trace["states"]] == ["FALSE", "TRUE"]
+    ref = rm.survey_reference()
+    assert ref["unguarded"]["verdicts"]["P1"] is False and ref["guarded"]["verdicts"]["P1"] is True
+    assert ref["unguarded"]["fetch_label"] == "send_external"
+
+
 def test_missing_programs_give_a_clear_message(monkeypatch):
     monkeypatch.setattr(rm.shutil, "which", lambda name: None if name in ("uvx", "npx") else "/usr/bin/" + name)
     with pytest.raises(SystemExit) as e:
