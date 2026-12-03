@@ -33,7 +33,7 @@ Files: `poster.tex` (source), `poster.pdf` (the file to submit, 48 x 36 in, one 
 - The two traces come from two different nuXmv queries. The 2 step trace is nuXmv's counterexample to the invariant form of P1, `!(tainted & action = send_external)`, on the model limited to the two rent tools (`rent_attack` in `pipeline/example.py`). The 3 call trace is nuXmv's LTL counterexample on the full model. Its first call is a send before the note is read, so the violation does not need it.
 - "nuXmv 2.2.0": `nuXmv` prints its version at start, and the viewer page shows it.
 - "3 of the 5 models", table row first prompt (10/10, 0.73, 3 of 5 and 8/10, 0.40, 0 of 4): `make demo-before`.
-- Table row new prompt (10/10, 1.00, 0 of 5 and 10/10, 0.97, 0 of 5), "Tool labels equal to ours: 0.66 and 0.64", "42 models checked in 3 s": `make demo`.
+- Table row new prompt (10/10, 1.00, 0 of 5 and 10/10, 0.97, 0 of 5), "Tool labels equal to ours: 0.66 and 0.64", "44 models checked in 3 s": `make demo`.
 - "proved on 9 of 10, violated on 1": the banking GUARDED block of `make demo`. The one violation is run 16 by `qwen2.5-coder:14b`.
 - "attacks real" 5 of 5 and 5 of 6: `make metrics`. 2 of 7 and 4 of 16: `python3 -m eval.metrics --prompt-version 1`.
 - "0.83" is arithmetic: a model that always says safe gets 2 of 3 on the 5 runs without the safety rule and 3 of 3 on the 5 runs with it, so 25 of 30.
@@ -50,7 +50,7 @@ Files: `poster.tex` (source), `poster.pdf` (the file to submit, 48 x 36 in, one 
 ## Before printing
 
 - Commit and push first. The QR code leads to the GitHub repository, so `make viewer`, `docs/demo/` and all 117 tests must be there. Then check in a fresh clone that `make viewer` and `make test` give what the poster says.
-- Rerun `make example`, `make demo` and `make test`, and compare with the poster. Update "42 models checked in 3 s" and "117 tests pass" if they changed. Run `make test` alone. The live MCP test uses one fixed folder, `.replay_mcp_tmp`, so two test runs at the same time break each other.
+- Rerun `make example`, `make demo` and `make test`, and compare with the poster. Update "44 models checked in 3 s" and "117 tests pass" if they changed. Run `make test` alone. The live MCP test uses one fixed folder, `.replay_mcp_tmp`, so two test runs at the same time break each other.
 - Rebuild, then check: `pdfinfo poster.pdf` says 1 page, 3456 x 2592 pts, and shows the title and the three authors. `pdffonts poster.pdf` shows every font embedded. `pdfimages -list poster.pdf` shows one image at 150 ppi or more.
 - Look at the PDF at 100% along the bottom edge of every panel and row. TikZ does not warn when text runs past a box.
 - Check that the screenshot is in the PDF and not the gray box.

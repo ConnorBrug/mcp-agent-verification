@@ -487,19 +487,19 @@ def test_demo_compact_recorded_flags_rejected_and_vacuous_runs(tmp_path, monkeyp
         "G (action = delete -> Y action = confirm)": True,
         "G ((!privileged & X privileged) -> grant)": True,
     }
-    _fake_run(tmp_path, "mcp", "guarded", "run_01", "fake:1b", GUARDED, verdicts)
-    log = tmp_path / "mcp/guarded/run_01/run.json"
+    _fake_run(tmp_path, "noref", "guarded", "run_01", "fake:1b", GUARDED, verdicts)
+    log = tmp_path / "noref/guarded/run_01/run.json"
     data = json.loads(log.read_text())
     data["attempts"][0].update(ok=False, well_formed=True, mapping={"fetch": "read_untrusted", "git_log": "delete"})
     log.write_text(json.dumps({**data, "final_ok": False}))
-    (tmp_path / "mcp" / "unguarded").mkdir()  # a variant with no runs gets no block
+    (tmp_path / "noref" / "unguarded").mkdir()  # a variant with no runs gets no block
     monkeypatch.setattr(demo, "GENERATED", tmp_path)
     assert demo.main(["--compact", "--recorded"]) == 0
     out = capsys.readouterr().out
     row = next(line for line in out.splitlines() if "01 by 1B" in line)
     assert row.split()[3:] == ["safe*", "safe", "safe*", "rejected", "by", "our", "sanity", "check"]
-    assert "no hand-written model for mcp yet" in out and "same as hand-written?" not in out
-    assert "mcp UNGUARDED" not in out
+    assert "no hand-written model for noref yet" in out and "same as hand-written?" not in out
+    assert "noref UNGUARDED" not in out
 
 
 @needs_nuxmv
@@ -623,9 +623,10 @@ def test_metrics_without_nuxmv_prints_one_line(monkeypatch, capsys):
 
 
 @needs_nuxmv
-def test_metrics_reports_a_scenario_without_a_reference_once(capsys):
+def test_metrics_reports_a_scenario_without_a_reference_once(capsys, monkeypatch, tmp_path):
     import eval.metrics as metrics
 
+    monkeypatch.setattr(metrics, "REFERENCE", tmp_path)  # a folder with no reference models
     assert metrics.main(["--scenario", "mcp"]) == 0
     out = capsys.readouterr().out
     assert "mcp/unguarded: no reference model, skipped" in out and "Nothing to score" in out

@@ -159,7 +159,7 @@
   \begin{minipage}[t]{7.3\U}\raggedleft
   {\fine\act{github.com/ConnorBrug/}\par\act{mcp-agent-verification}\par}\vspace{0.14\U}
   {\fs{32}\textbf{Run it:} \act{make example}\par}\vspace{0.14\U}
-  {\fine\act{make demo}: 42 models checked in 3 s\par\act{make test}: 117 tests pass\par}
+  {\fine\act{make demo}: 44 models checked in 3 s\par\act{make test}: 117 tests pass\par}
   \end{minipage}};
 
 % ---- need, objective, why it matters ------------------------------------------------------
@@ -400,8 +400,8 @@
   Tool labels equal to ours, new prompt: 0.66 and 0.64.\par
   \vspace{0.14\U}{\color{accent!40}\rule{\linewidth}{0.035\U}}\par\vspace{0.1\U}
   {\fs{34}\bfseries\color{accent}Limits\par}\vspace{0.06\U}
-  Small n: 5 models per LLM and setting. Only banking has a hand-written model, so MCP is not
-  scored. Replays call the tools directly. All attacks ran in a local sandbox.\par}
+  Small n: 5 models per LLM and setting. On MCP, nuXmv finds a P2 attack in
+  our model and in 0 of 10 LLM models. Replays call the tools directly. All attacks ran in a local sandbox.\par}
 
 % real tool calls
 \pbox{26.3}{12.55}{11.4}{12.1}{Real tool calls}{%

@@ -309,9 +309,12 @@ LLM-found attacks are replayed on the real tools.
 filesystem; 27 tools, schemas in `schemas/mcp.json`): 5 unguarded and 5 guarded runs per LLM, all
 with prompt version 2, generated on 2026-12-02 (UTC).
 
-There is no hand-written reference model for mcp yet. So there is no agreement, no false-safe
-count, no tool-label share, no TA and no CV for these runs. `make demo` prints the verdicts without
-a comparison column and `make metrics` skips them.
+The hand-written reference models for mcp were added on 2026-12-02, after these runs. `make demo`
+now compares against them: agreement 0.83 for both LLMs, 5 of 5 real attacks called safe, tool
+labels right 0.43 (`qwen2.5-coder:14b`) and 0.37 (`qwen3.8:27b`). The reference without the policy
+has a P2 attack, because it labels `edit_file` and `write_file` as `delete`. No LLM model maps a
+tool to `delete`, so all 10 miss it. Like the LLM models, the reference labels `fetch` as a read,
+so P1 cannot fail in it either. This section has not been reworked around these numbers yet.
 
 | Model | Variant | Passes every check, first try | Parse, first try | Parse, after repair |
 |---|---|---|---|---|

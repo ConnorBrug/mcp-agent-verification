@@ -261,9 +261,10 @@ ATTACK       = nuXmv found a run that breaks it
 
 `safe*` is a proof that tests nothing. On banking, P2 and P3 are `safe*` on the hand-written
 models too, because banking has no delete tool and no grant tool. So the banking comparison is
-decided by P1. All 20 mcp models are `safe*` on all three properties. There is no hand-written
-model for mcp yet, so the mcp blocks show verdicts without a comparison and the summary shows
-`n/a`. A row can also carry `rejected by our sanity check` (mcp guarded run 08): the model parses,
+decided by P1. All 20 mcp models are `safe*` on all three properties. The hand-written
+mcp models were added on 2026-12-02, after the runs. On the model without the policy nuXmv finds
+a P2 attack (`edit_file` and `write_file` are labeled `delete`), which none of the 10 LLM models
+has, so mcp agreement is 0.83 for both LLMs. A row can also carry `rejected by our sanity check` (mcp guarded run 08): the model parses,
 but the repair loop never got it past the sanity checks.
 
 Current banking summary with prompt version 2: `qwen3.8:27b` parses 10 of 10, agreement 1.00,
