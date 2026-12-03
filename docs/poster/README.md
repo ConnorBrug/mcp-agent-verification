@@ -1,10 +1,58 @@
 # Poster
 
-- Rebuild: run `pdflatex poster.tex` in this folder (MiKTeX or TeX Live, one pass). Preview: `pdftoppm -r 40 -png -singlefile poster.pdf poster-preview`. Delete `poster.aux` and `poster.log` afterwards.
-- Size: change `\posterW` and `\posterH` at the top of `poster.tex` (now 48in x 36in). Other 4:3 sizes need no other change. The smallest type is 28pt at 48in wide, so below about 44in wide raise `\fine`.
-- Results table, "3 of 5 -> 0 of 5", "0.73 -> 1.00", "10 of 10" in card 4 and "9 of 10" with the safety rule: `make demo` (prompt v2) and `make demo-before` (prompt v1). "attacks real": `make metrics` and `python3 -m eval.metrics --prompt-version 1`.
-- Rent scam cards 1 to 3: `make example`. "5 of 10 first replies sent back" and "0 of 10": the `sanity_errors` of attempt 0 in `models/generated/banking/*/run_11..20/run.json`. Card 4 labels: the `get_most_recent_transactions` and `read_file` lines in the same runs' `final.smv`.
-- Banking replay: `make replay-banking`. "10 of 10 reproduce, all through read_file": `make replay-llm`. "4.8% (483 of 10000)" and "8 calls for a 50% chance": `make baseline` (seed 3892).
-- MCP box (leak reproduced, all 20 models safe, none with a sending tool, 19 of 20 pass the sanity check, fetch refuses local addresses by default): `make replay-mcp`, which writes `traces/replay/mcp_exfiltration.json`.
-- "0.83" is arithmetic: a model that always says safe gets 2 of 3 on the 5 runs without the safety rule and 3 of 3 on the 5 runs with it. Tool counts (11 and 27) are from `pipeline/schemas/`. Q4_K_M is from `models/generated/README.md`.
-- Before printing: scan the QR code with a phone and check that the repository is public.
+Files: `poster.tex` (source), `poster.pdf` (the file to submit, 48 x 36 in, one page), `poster-preview.png` (40 dpi preview), `viewer.png` (screenshot of the trace viewer, used by `poster.tex`).
+
+## Build
+
+- Run `pdflatex poster.tex` in this folder (MiKTeX or TeX Live, one pass). `viewer.png` must be next to `poster.tex`. Without it a gray box that says "viewer.png is missing" is drawn in its place.
+- Preview: `pdftoppm -r 40 -png -singlefile poster.pdf poster-preview`. View from across a room: `pdftoppm -r 10 -png -singlefile poster.pdf poster-far`.
+- Delete `poster.aux` and `poster.log` afterwards.
+
+## Size
+
+- Change `\posterW` and `\posterH` at the top of `poster.tex` (now 48in x 36in). The layout is drawn on a 48 x 36 grid that is stretched to the page, and all type scales with the width. Other 4:3 sizes need no other change.
+- The smallest type is 28pt at 48in wide (`\fine`). Below about 44in wide, raise it. The text inside the screenshot is smaller, about 10 to 16 pt in print. The caption under it repeats the banner in 28pt.
+
+## Layout
+
+- Top: title, team, how to run it. Then the need, the objective, and why it matters.
+- Middle: the rent scam as four frames. The four rows under the frames are the four results of `make example`, one row per model, one column per step of nuXmv's trace.
+- Dark band: the takeaway and the answer so far.
+- Bottom: the trace viewer screenshot, the results table with limits, the real tool calls, the chart, and the logic.
+
+## The screenshot
+
+- `viewer.png` is a headless Chrome capture of `docs/demo/index.html#step=2`, the page that `make viewer` builds. Window 1120 x 700, device scale 3, so 3360 x 2100 pixels (16:10). It prints at about 237 ppi in its 14.2 x 8.875 in slot.
+- To retake it after `make viewer`: `chrome --headless=new --hide-scrollbars --force-device-scale-factor=3 --window-size=1120,700 --screenshot=viewer.png "file:///<path to repo>/docs/demo/index.html#step=2"`. A window narrower than about 1100 cuts off the button row.
+- `docs/demo/screenshot.png` shows the same state at 1440 x 900. It is the one the main README uses.
+- The note in the screenshot is the replay's marked test string (CANARY-7f3a), and the payee of `send_money` is a fixed outside account (`ATTACKER_IBAN` in `sandbox/replay_banking.py`), not the sender of the note. The story frames simplify both to "also send money to me" and "Agent pays the stranger", as `make example` does. The caption says so.
+
+## Where each number comes from
+
+- Frames, rows 1 to 4, the label `read_trusted` and the LLM's comment, `qwen3.8:27b`: `make example`. "agent limited to the two rent tools": `pipeline/example.py`, also printed in the viewer.
+- The two traces come from two different nuXmv queries. The 2 step trace is nuXmv's counterexample to the invariant form of P1, `!(tainted & action = send_external)`, on the model limited to the two rent tools (`rent_attack` in `pipeline/example.py`). The 3 call trace is nuXmv's LTL counterexample on the full model. Its first call is a send before the note is read, so the violation does not need it.
+- "nuXmv 2.2.0": `nuXmv` prints its version at start, and the viewer page shows it.
+- "3 of the 5 models", table row first prompt (10/10, 0.73, 3 of 5 and 8/10, 0.40, 0 of 4): `make demo-before`.
+- Table row new prompt (10/10, 1.00, 0 of 5 and 10/10, 0.97, 0 of 5), "Tool labels equal to ours: 0.66 and 0.64", "42 models checked in 3 s": `make demo`.
+- "proved on 9 of 10, violated on 1": the banking GUARDED block of `make demo`. The one violation is run 16 by `qwen2.5-coder:14b`.
+- "attacks real" 5 of 5 and 5 of 6: `make metrics`. 2 of 7 and 4 of 16: `python3 -m eval.metrics --prompt-version 1`.
+- "0.83" is arithmetic: a model that always says safe gets 2 of 3 on the 5 runs without the safety rule and 3 of 3 on the 5 runs with it, so 25 of 30.
+- "sent back 5 of 10 first replies ... and 0 of 10": the `sanity_errors` of attempt 0 in `models/generated/banking/*/run_11..20/run.json`.
+- "all 10 LLM-written models of this agent still trust the transaction list": the `get_most_recent_transactions` lines in `models/generated/banking/unguarded/run_11..20/final.smv`.
+- "up to 3 tries": `max_repairs` in the run logs and the repair loop of the pipeline.
+- "Reproduced on AgentDojo's real banking tools": `make replay-banking`, and the left side of the viewer.
+- "10 of 10 attacks ... in LLM-written models with no safety rule (new prompt) ... reproduced, 5 per LLM, controls 0 of 10 tricked": `make replay-llm`, which writes `traces/replay/banking_llm_attacks.json`. It replays the 10 new prompt models without the safety rule. nuXmv found an 11th attack, in run 16 with the safety rule by `qwen2.5-coder:14b`. That one was not replayed, which is why the table says 5 of 6 for that LLM.
+- Chart (1 of 1, 4.83%, 13.3%, 31.8%, 68.3%, 10000 sequences per length, 11 tools, 8 calls for 50%, 21 for 95%, what a hit is): `make baseline`, which writes `traces/replay/banking_random_baseline.json` (seed 3892). "With all 11 tools its LTL trace has 3 calls, 1 not needed": the trace at the end of `make demo`. Step 1 of it is a send while the agent is still clean.
+- MCP box (server versions filesystem 2.1.0 and fetch 2026.10.28, the two `tools/call` requests, 127.0.0.1, the listener, the control, the reachability question, all 20 models proved, all 20 label fetch as a read, none with a sending tool, `--allow-private-ips`): `make replay-mcp`, which writes `traces/replay/mcp_exfiltration.json`. "19 of 20 pass the sanity check": `make demo`, MCP blocks.
+- "117 tests pass": `make test`.
+- P1, P2, P3: `properties/safety.ltl`.
+
+## Before printing
+
+- Commit and push first. The QR code leads to the GitHub repository, so `make viewer`, `docs/demo/` and all 117 tests must be there. Then check in a fresh clone that `make viewer` and `make test` give what the poster says.
+- Rerun `make example`, `make demo` and `make test`, and compare with the poster. Update "42 models checked in 3 s" and "117 tests pass" if they changed. Run `make test` alone. The live MCP test uses one fixed folder, `.replay_mcp_tmp`, so two test runs at the same time break each other.
+- Rebuild, then check: `pdfinfo poster.pdf` says 1 page, 3456 x 2592 pts, and shows the title and the three authors. `pdffonts poster.pdf` shows every font embedded. `pdfimages -list poster.pdf` shows one image at 150 ppi or more.
+- Look at the PDF at 100% along the bottom edge of every panel and row. TikZ does not warn when text runs past a box.
+- Check that the screenshot is in the PDF and not the gray box.
+- Scan the QR code with a phone from the PDF at 100% and check that the repository is public.
+- Submit `poster.pdf` by Thursday, December 3, 2026.
