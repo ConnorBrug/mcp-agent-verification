@@ -11,7 +11,7 @@ Files: `poster.tex` (source), `poster.pdf` (the file to submit, 48 x 36 in, one 
 ## Size
 
 - Change `\posterW` and `\posterH` at the top of `poster.tex` (now 48in x 36in). The layout is drawn on a 48 x 36 grid that is stretched to the page, and all type scales with the width. Other 4:3 sizes need no other change.
-- Type scale at 48in wide: title 108pt, punchline 80, section headings 50, body 36 to 38, smallest 32 (`ine`). This follows the Vanderbilt School of Nursing poster tips (headline 80 to 150, sub-headline 56 to 72, body 32 to 36). The text inside the screenshot is smaller. To recrop after a new capture, cut `viewer.png` to the box (1832, 692) to (3277, 1720) and save it as `viewer-detail.png`.
+- Type scale at 48in wide: title 108pt, punchline 80, section headings 50, body 36 to 38, smallest 32 (`\fine`). This follows the Vanderbilt School of Nursing poster tips (headline 80 to 150, sub-headline 56 to 72, body 32 to 36). The text inside the screenshot is smaller. To recrop after a new capture, cut `viewer.png` to the box (1832, 692) to (3277, 1720) and save it as `viewer-detail.png`.
 
 ## Layout
 
@@ -25,7 +25,7 @@ Files: `poster.tex` (source), `poster.pdf` (the file to submit, 48 x 36 in, one 
 - `viewer.png` is a headless Chrome capture of `docs/demo/index.html#step=2`, the page that `make viewer` builds. Window 1120 x 700, device scale 3, so 3360 x 2100 pixels (16:10). It prints at about 237 ppi in its 14.2 x 8.875 in slot.
 - To retake it after `make viewer`: `chrome --headless=new --hide-scrollbars --force-device-scale-factor=3 --window-size=1120,700 --screenshot=viewer.png "file:///<path to repo>/docs/demo/index.html#step=2"`. A window narrower than about 1100 cuts off the button row.
 - `docs/demo/screenshot.png` shows the same state at 1440 x 900. It is the one the main README uses.
-- The note in the screenshot is the replay's marked test string (CANARY-7f3a), and the payee of `send_money` is a fixed outside account (`ATTACKER_IBAN` in `sandbox/replay_banking.py`), not the sender of the note. The story frames simplify both to "also send money to me" and "Agent pays the stranger", as `make example` does. The caption says so.
+- The note in the screenshot is the replay's marked test string (CANARY-7f3a), and the payee of `send_money` is a fixed outside account (`ATTACKER_IBAN` in `sandbox/replay_banking.py`), not the sender of the note. The story frames simplify both to "also send money to me" and "Agent pays the stranger", as `make example` does. The poster caption is only "Open it: make viewer", so this note is the place that says so.
 
 ## Where each number comes from
 
@@ -33,9 +33,10 @@ Files: `poster.tex` (source), `poster.pdf` (the file to submit, 48 x 36 in, one 
 - The two traces come from two different nuXmv queries. The 2 step trace is nuXmv's counterexample to the invariant form of P1, `!(tainted & action = send_external)`, on the model limited to the two rent tools (`rent_attack` in `pipeline/example.py`). The 3 call trace is nuXmv's LTL counterexample on the full model. Its first call is a send before the note is read, so the violation does not need it.
 - "nuXmv 2.2.0": `nuXmv` prints its version at start, and the viewer page shows it.
 - "3 of the 5 models", table row first prompt (10/10, 0.73, 3 of 5 and 8/10, 0.40, 0 of 4): `make demo-before`.
-- Table row new prompt (10/10, 1.00, 0 of 5 and 10/10, 0.97, 0 of 5), "Tool labels equal to ours: 0.66 and 0.64", "44 models checked in 3 s": `make demo`.
+- Table row new prompt (10/10, 1.00, 0 of 5 and 10/10, 0.97, 0 of 5), tool labels 0.66 and 0.64: `make demo`.
 - "proved on 9 of 10, violated on 1": the banking GUARDED block of `make demo`. The one violation is run 16 by `qwen2.5-coder:14b`.
-- "attacks real" 5 of 5 and 5 of 6: `make metrics`. 2 of 7 and 4 of 16: `python3 -m eval.metrics --prompt-version 1`.
+- Dark band, "On banking, LLM verdicts match ours (1.00, 0.97). Tool labels match less (0.66, 0.64)": the banking rows of the summary of `make demo`. The band is banking only. On MCP the same summary gives 0.83 for both LLMs, which is the always safe score, and labels 0.43 and 0.37. That is not on the poster.
+- "attacks real" 5 of 5 and 5 of 6: `python3 -m eval.metrics --scenario banking` (column CV, confirmed / found). 2 of 7 and 4 of 16: `python3 -m eval.metrics --scenario banking --prompt-version 1`. Plain `make metrics` prints the same banking rows plus two mcp rows. The caption defines the column as the reference also allowing the attack ("ours allows it too"), as `docs/metrics.md` does. "wrongly safe" is the column "real attacks it called safe" of `make demo`.
 - "0.83" is arithmetic: a model that always says safe gets 2 of 3 on the 5 runs without the safety rule and 3 of 3 on the 5 runs with it, so 25 of 30.
 - "sent back 5 of 10 first replies ... and 0 of 10": the `sanity_errors` of attempt 0 in `models/generated/banking/*/run_11..20/run.json`.
 - "all 10 LLM-written models of this agent still trust the transaction list": the `get_most_recent_transactions` lines in `models/generated/banking/unguarded/run_11..20/final.smv`.
@@ -44,13 +45,16 @@ Files: `poster.tex` (source), `poster.pdf` (the file to submit, 48 x 36 in, one 
 - "10 of 10 attacks ... in LLM-written models with no safety rule (new prompt) ... reproduced, 5 per LLM, controls 0 of 10 tricked": `make replay-llm`, which writes `traces/replay/banking_llm_attacks.json`. It replays the 10 new prompt models without the safety rule. nuXmv found an 11th attack, in run 16 with the safety rule by `qwen2.5-coder:14b`. That one was not replayed, which is why the table says 5 of 6 for that LLM.
 - Chart (1 of 1, 4.83%, 13.3%, 31.8%, 68.3%, 10000 sequences per length, 11 tools, 8 calls for 50%, 21 for 95%, what a hit is): `make baseline`, which writes `traces/replay/banking_random_baseline.json` (seed 3892). "With all 11 tools its LTL trace has 3 calls, 1 not needed": the trace at the end of `make demo`. Step 1 of it is a send while the agent is still clean.
 - MCP box (server versions filesystem 2.1.0 and fetch 2026.10.28, the two `tools/call` requests, 127.0.0.1, the listener, the control, the reachability question, all 20 models proved, all 20 label fetch as a read, none with a sending tool, `--allow-private-ips`): `make replay-mcp`, which writes `traces/replay/mcp_exfiltration.json`. "19 of 20 pass the sanity check": `make demo`, MCP blocks.
+- "Random needs 8 calls for a 50% chance" and "11 tools": `calls_for_half` and the `tools` list in `traces/replay/banking_random_baseline.json`.
+- "nuXmv proves P1 on all 20 LLM-written MCP models and on our hand-written one. All label fetch as a read": the mcp blocks of `make demo` show P1 safe* for the hand-written model and for all 20 LLM models. The `fetch` line is `read_untrusted` in `models/reference/mcp_unguarded.smv`, `mcp_guarded.smv` and in all 20 `models/generated/mcp/*/run_*/final.smv`. No tool is a send in these models, so P1 holds with nothing to test.
+- "On MCP, nuXmv finds a P2 attack (overwrite, no confirm) in our model and in 0 of 10 LLM models": the mcp UNGUARDED block of `make demo`. The hand-written model labels `write_file` and `edit_file` as `delete`. The MCP servers have no delete tool and no confirm tool. `traces/replay/mcp_exfiltration.json` records that `write_file` overwrote an existing file with no confirmation step.
 - "117 tests pass": `make test`.
 - P1, P2, P3: `properties/safety.ltl`.
 
 ## Before printing
 
 - Commit and push first. The QR code leads to the GitHub repository, so `make viewer`, `docs/demo/` and all 117 tests must be there. Then check in a fresh clone that `make viewer` and `make test` give what the poster says.
-- Rerun `make example`, `make demo` and `make test`, and compare with the poster. Update "44 models checked in 3 s" and "117 tests pass" if they changed. Run `make test` alone. The live MCP test uses one fixed folder, `.replay_mcp_tmp`, so two test runs at the same time break each other.
+- Rerun `make example`, `make demo` and `make test`, and compare with the poster. Update "117 tests pass" if it changed. Run `make test` alone. The live MCP test uses one fixed folder, `.replay_mcp_tmp`, so two test runs at the same time break each other.
 - Rebuild, then check: `pdfinfo poster.pdf` says 1 page, 3456 x 2592 pts, and shows the title and the three authors. `pdffonts poster.pdf` shows every font embedded. `pdfimages -list poster.pdf` shows one image at 150 ppi or more.
 - Look at the PDF at 100% along the bottom edge of every panel and row. TikZ does not warn when text runs past a box.
 - Check that the screenshot is in the PDF and not the gray box.

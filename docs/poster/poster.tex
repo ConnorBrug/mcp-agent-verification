@@ -180,8 +180,8 @@
 \node[anchor=north west,inner sep=0pt,text=ink] at (34.1,31.8) {%
   \begin{minipage}[t]{13.2\U}\raggedright\fs{38}
   \lbl{WHY IT MATTERS}
-  A wrong ``safe'' is false assurance: people hand the agent money or keys. For teams that
-  build agents and MCP servers.\par
+  A wrong ``safe'' is false assurance: people hand the agent money or keys. \textbf{Who needs this:}
+  teams that build agents and MCP servers.\par
   \end{minipage}};
 
 % ---- the storyboard -----------------------------------------------------------------------
@@ -261,7 +261,7 @@
 \node[anchor=west,inner sep=0pt,text=white,font=\fs{50}\bfseries] at (0.5,6.3) {nuXmv checks};
 \node[anchor=north west,inner sep=0pt,text=white] at (0.5,5.75) {%
   \begin{minipage}[t]{8.4\U}\raggedright\fs{34}
-  A model checker tries every run of a model of the agent. It proves the rule or finds an attack.\par
+  A model checker tries every run of the agent's model. It proves the rule or finds an attack.\par
   \end{minipage}};
 \fill[white,rounded corners=0.18\U] (0.35,0.25) rectangle (8.95,3.72);
 \node[anchor=north west,inner sep=0pt,text=ink] at (0.65,3.52) {%
@@ -312,7 +312,7 @@
   only models that are never tricked}
 \cell{10.85}{16.35}{26.6}{We ask nuXmv: \textbf{can the agent ever be tricked?} For that model:
   \textbf{NO}. So the model is wrong.\par
-  {\rfine The pipeline rejects such a model and sends it back to the LLM, up to 3 tries.}}
+  {\rfine The pipeline sends such a model back to the LLM, up to 3 tries.}}
 
 % 4: hand-written model with the safety rule
 \lane{14.59}{4}{\lanelabel{The fix is proved}{hand-written model + safety rule}}{good!10}{%
@@ -330,8 +330,8 @@
   {A proof is only as good as the model.};
 \node[anchor=west,inner sep=0pt,text=white] at (25.7,11.75) {%
   \begin{minipage}{21.6\U}\raggedright
-  {\fs{38}\bfseries\color{soft}Our check catches a model that can never be tricked.\par}
-  {\fs{34}\textbf{Answer so far: partly.} Verdicts agree with ours (1.00, 0.97), tool labels less
+  {\fs{44}\bfseries\color{soft}Answer so far: partly.\par}
+  {\fs{34}On banking, LLM verdicts match ours (1.00, 0.97). Tool labels match less
   (0.66, 0.64).\par}
   \end{minipage}};
 
@@ -352,7 +352,7 @@
 }
 \node[anchor=north west,inner sep=0pt,text=ink] at (1.4,2.78) {%
   \begin{minipage}[t]{9.3\U}\raggedright\fine
-  Screenshot detail. Open it: \act{make viewer}\par
+  Open it: \act{make viewer}\par
   \end{minipage}};
 
 % results
@@ -371,14 +371,16 @@
   \bottomrule
   \end{tabular*}\par}\vspace{0.16\U}
   {\fine \textbf{Each row:} 10 LLM-written models against our hand-written one.
-  \textbf{new} prompt: adds a trust rule and a fixed structure.
-  \textbf{agree:} share of verdicts equal to ours. Always ``safe'' scores 0.83.\par}}
+  \textbf{new} prompt adds a trust rule.
+  \textbf{agree:} verdicts equal to ours. Always ``safe'' scores 0.83.
+  \textbf{wrongly safe:} says safe, ours has an attack.
+  \textbf{attacks real:} ours allows it too.\par}}
 
 % real tool calls
 \pbox{22.3}{10.6}{13.6}{8.7}{Real tool calls}{%
   \textbf{Banking.} {\color{good}\textbf{10 of 10}} attacks nuXmv found in LLM-written models
   are {\color{good}\textbf{reproduced}} on AgentDojo's real tools.\par\vspace{0.16\U}
-  \textbf{Real MCP servers,} two tool calls:\par\vspace{0.1\U}
+  \textbf{Real MCP servers:}\par\vspace{0.1\U}
   {\setlength{\fboxsep}{0.2\U}\colorbox{ink}{\begin{minipage}{\dimexpr\linewidth-0.4\U\relax}\raggedright
   \fine\color{white}
   \act{1\ \ read\_text\_file notes.md}\par
@@ -386,8 +388,9 @@
   \act{2\ \ fetch .../collect?id=...\&key=KEY-51c9-demo}\par
   \hspace{0.75\U}{\color{soft}our local listener receives the key}\par
   \end{minipage}}}\par\vspace{0.16\U}
-  {\color{bad}\textbf{Leak reproduced. But nuXmv proves all 20 LLM-written MCP models safe.}}
-  None has a tool that sends, so these proofs are about the wrong model.\par}
+  {\color{bad}\textbf{Leak reproduced. But nuXmv proves P1 on all 20 LLM-written MCP models
+  and on our hand-written one.}}
+  All label \act{fetch} as a read, so these proofs are about the wrong model.\par}
 
 % model checker versus random calls: bars from traces/replay/banking_random_baseline.json
 \pbox{36.2}{10.6}{11.1}{8.7}{nuXmv versus random calls}{}
@@ -400,22 +403,22 @@
 \cbar{6.25}{random, 10 calls}{2.800}{muted}{68.3\%}
 \node[anchor=north west,inner sep=0pt,text=ink] at (36.6,5.8) {%
   \begin{minipage}[t]{10.3\U}\raggedright\fine
-  Random: 10000 sequences per length.\par
+  \textbf{Random needs 8 calls for a 50\% chance.} 11 tools, 10000 sequences per length.\par
   \vspace{0.12\U}{\color{accent!40}\rule{\linewidth}{0.035\U}}\par\vspace{0.08\U}
   {\fs{40}\bfseries\color{accent}The logic\par}\vspace{0.04\U}
   \textbf{Y} means the previous step, a past-time operator. So the properties are past-time LTL
-  (PLTL), which nuXmv checks.\par
+  (PLTL).\par
   \end{minipage}};
 
 % ---- limits and the other two properties ----------------------------------------------------
 \node[anchor=north west,inner sep=0pt,text=ink] at (0.9,1.7) {%
   \begin{minipage}[t]{46.2\U}\raggedright\rfine
-  \textbf{Limits.} 5 models per LLM and setting. The 2 call trace is for the agent limited to the two
+  \textbf{Limits and ethics.} 5 models per LLM and setting. The 2 call trace is for the agent limited to the two
   rent tools. Replays call the tools directly, no LLM agent picks the calls. Attacks ran only in a
   local sandbox.\par
   \textbf{P2} \textbf{G}(\act{action = delete} \To{} \textbf{Y}(\act{action = confirm})), delete only
   right after a confirm. \textbf{P3} no privilege without a grant. On MCP, nuXmv finds a P2 attack
-  in our model and in 0 of 10 LLM models.\par
+  (overwrite, no confirm) in our model and in 0 of 10 LLM models.\par
   \end{minipage}};
 
 \end{tikzpicture}
