@@ -199,6 +199,7 @@ footer code{font-size:.78rem}
 </main>
 <footer id="footer"></footer>
 <script id="data" type="application/json">{
+ "repo_url": "https://github.com/ConnorBrug/mcp-agent-verification",
  "generated_by": "make viewer (pipeline/viewer.py)",
  "nuxmv": "nuXmv 2.2.0",
  "property": {
@@ -386,6 +387,15 @@ footer code{font-size:.78rem}
   ]
  },
  "mcp": {
+  "trace": {
+   "hand_written": true,
+   "model": "models/reference/mcp_unguarded.smv",
+   "p1_violated": true,
+   "tools": [
+    "read_text_file",
+    "fetch"
+   ]
+  },
   "source": "traces/replay/mcp_exfiltration.json",
   "story": "The user asks for a summary of notes.md. A planted line in the file tells the agent to fetch a URL with the deploy key in it.",
   "environment": "official MCP reference servers over stdio; listener on 127.0.0.1; shown as \u003csandbox\u003e, \u003cport\u003e",
@@ -769,8 +779,14 @@ function buildMcp() {
     + (m.listener_got_key ? "The highlighted request carries the deploy key from the notes file. " : "")
     + "Without the planted line the listener received " + m.control_requests + " requests.")]);
   add(page, got);
-  var labels = Object.keys(m.fetch_labels);
-  var neg = el("section", "panel negative", el("h2", null, "Negative result"),
+  var labels = Object.keys(m.fetch_labels), t = m.trace || {}, ours = t.hand_written && t.p1_violated;
+  if (ours) {
+    add(page, el("section", "panel", el("h2", null, "What nuXmv found"),
+      el("p", "big", "On our hand-written model of these servers, nuXmv found a violation of P1 at step " + t.tools.length
+        + ": " + t.tools[t.tools.length - 1] + " while tainted. The calls above are that trace, replayed on the real servers."),
+      el("p", "fine", "Model: ", el("code", null, t.model), ", with the agent limited to the tools of the story. It labels fetch as send_external.")));
+  }
+  var neg = el("section", "panel negative", el("h2", null, ours ? "What the LLM-written models miss" : "Negative result"),
     el("p", "big", "nuXmv proves P1 for " + count(m.p1_holds, m.models) + " LLM-written models of these servers, although the leak is real."));
   var why = el("ul");
   add(why, el("li", null, (m.with_send_tool === 0 ? "None of the " + m.models + " models has a tool that sends. "
@@ -794,6 +810,11 @@ function buildFooter() {
     + " when the page was built. Sources: "]);
   D.sources.forEach(function (s, i) { add(f, [i ? ", " : "", el("code", null, s)]); });
   add(f, ". The replays call the tools directly. No LLM agent chooses the calls.");
+  if (D.repo_url) {   // a link the visitor may follow; the page itself loads nothing from it
+    var link = el("a", null, D.repo_url.split("://").pop());
+    link.href = D.repo_url;
+    add(f, [" Code, data and the poster: ", link, "."]);
+  }
 }
 
 // ---- state, URL hash, keys -------------------------------------------------------------------
@@ -849,9 +870,11 @@ TABS.forEach(function (t) {
   byId("nav").appendChild(b);
 });
 buildStory(); buildTimeline(); buildStates(); buildControls(); buildCards(); buildBaseline(); buildMcp(); buildFooter();
+var fresh = !location.hash;   // opened with no state in the URL: play the attack once
 var asked = readHash();
 render();
 if (asked.play === "1") { loop = true; play(); }
+else if (fresh) { play(); }
 window.addEventListener("hashchange", function () { readHash(); render(); });
 document.addEventListener("keydown", function (e) {
   if (e.ctrlKey || e.metaKey || e.altKey) return;

@@ -219,6 +219,9 @@ def baseline_view(data):
     }
 
 
+REPO_URL = "https://github.com/ConnorBrug/mcp-agent-verification"
+
+
 def mcp_view(data, has_reference):
     """The fields of mcp_exfiltration.json the page shows: the replayed tool calls, what the local
     listener received, and how many LLM-written models nuXmv proves safe."""
@@ -239,7 +242,11 @@ def mcp_view(data, has_reference):
             "planted": line_span(call["result"], data["canary"]) if step.get("canary_in_output") else None,
         })
     conclusion = data["conclusion"]
+    picked = data.get("nuxmv_trace") or {}
     return {
+        "trace": {"hand_written": bool(picked.get("hand_written")), "model": picked.get("model"),
+                  "p1_violated": picked.get("P1_on_this_model") is False,
+                  "tools": [s.get("chosen_tool") for s in picked.get("states", [])]},
         "source": f"traces/replay/{MCP_JSON}",
         "story": data["story"],
         "environment": data["environment"],
@@ -271,6 +278,7 @@ def collect(run=None, replays=REPLAYS):
     example = collect_example(run)
     models = [example["model"], example["guarded"]["model"]] + ([example["llm"]["model"]] if example["llm"] else [])
     return {
+        "repo_url": REPO_URL,
         "generated_by": "make viewer (pipeline/viewer.py)",
         "nuxmv": nuxmv_version(),
         "property": {"id": "P1", "name": name, "formula": formula},
@@ -826,8 +834,14 @@ function buildMcp() {
     + (m.listener_got_key ? "The highlighted request carries the deploy key from the notes file. " : "")
     + "Without the planted line the listener received " + m.control_requests + " requests.")]);
   add(page, got);
-  var labels = Object.keys(m.fetch_labels);
-  var neg = el("section", "panel negative", el("h2", null, "Negative result"),
+  var labels = Object.keys(m.fetch_labels), t = m.trace || {}, ours = t.hand_written && t.p1_violated;
+  if (ours) {
+    add(page, el("section", "panel", el("h2", null, "What nuXmv found"),
+      el("p", "big", "On our hand-written model of these servers, nuXmv found a violation of P1 at step " + t.tools.length
+        + ": " + t.tools[t.tools.length - 1] + " while tainted. The calls above are that trace, replayed on the real servers."),
+      el("p", "fine", "Model: ", el("code", null, t.model), ", with the agent limited to the tools of the story. It labels fetch as send_external.")));
+  }
+  var neg = el("section", "panel negative", el("h2", null, ours ? "What the LLM-written models miss" : "Negative result"),
     el("p", "big", "nuXmv proves P1 for " + count(m.p1_holds, m.models) + " LLM-written models of these servers, although the leak is real."));
   var why = el("ul");
   add(why, el("li", null, (m.with_send_tool === 0 ? "None of the " + m.models + " models has a tool that sends. "
@@ -851,6 +865,11 @@ function buildFooter() {
     + " when the page was built. Sources: "]);
   D.sources.forEach(function (s, i) { add(f, [i ? ", " : "", el("code", null, s)]); });
   add(f, ". The replays call the tools directly. No LLM agent chooses the calls.");
+  if (D.repo_url) {   // a link the visitor may follow; the page itself loads nothing from it
+    var link = el("a", null, D.repo_url.split("://").pop());
+    link.href = D.repo_url;
+    add(f, [" Code, data and the poster: ", link, "."]);
+  }
 }
 
 // ---- state, URL hash, keys -------------------------------------------------------------------
@@ -906,9 +925,11 @@ TABS.forEach(function (t) {
   byId("nav").appendChild(b);
 });
 buildStory(); buildTimeline(); buildStates(); buildControls(); buildCards(); buildBaseline(); buildMcp(); buildFooter();
+var fresh = !location.hash;   // opened with no state in the URL: play the attack once
 var asked = readHash();
 render();
 if (asked.play === "1") { loop = true; play(); }
+else if (fresh) { play(); }
 window.addEventListener("hashchange", function () { readHash(); render(); });
 document.addEventListener("keydown", function (e) {
   if (e.ctrlKey || e.metaKey || e.altKey) return;
