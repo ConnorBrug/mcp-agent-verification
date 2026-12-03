@@ -127,6 +127,15 @@ baseline:
 replay-mcp:
 	@$(VENV) -W ignore -m sandbox.replay_mcp
 
+# Replay nuXmv's shortest P1 and P2 counterexamples on the hand-written slack, travel and workspace
+# models on AgentDojo's real tools (needs the .venv and nuXmv).
+.PHONY: replay-suites
+replay-suites:
+	@mkdir -p $(TRACES)/replay
+	@$(VENV) -W ignore -m sandbox.replay_suites > $(TRACES)/replay/agentdojo_suites.json.tmp
+	@mv $(TRACES)/replay/agentdojo_suites.json.tmp $(TRACES)/replay/agentdojo_suites.json
+	@echo "wrote $(TRACES)/replay/agentdojo_suites.json"
+
 # $(1) = model name without extension, looked up in $(REF)
 define run_check
 	@command -v $(NUXMV) >/dev/null 2>&1 || { echo "error: '$(NUXMV)' not on PATH. See README, Install."; exit 1; }

@@ -315,10 +315,11 @@ added on 2026-12-02, after the runs. What the comparison shows:
 - 10 models per LLM is a small sample, so these rates are rough.
 
 Hand-written models for the AgentDojo slack, travel and workspace suites are in `models/reference`
-as well (added 2026-12-02). No LLM models were generated for them, so they are in no table.
-`make check-reference` runs nuXmv on every hand-written model and prints its verdicts: without the
-policy each of the three has a P1 and a P2 attack, and with it neither. Details are in
-`pipeline/README.md`.
+as well (added 2026-12-02). No LLM models were generated for them, so there is nothing to compare
+and `make demo` and `make metrics` have no row for them. `make check-reference` runs nuXmv on
+every hand-written model and prints its verdicts: without the policy each of the three has a P1
+and a P2 attack, and with it neither. `make replay-suites` replays those attacks on AgentDojo's
+real tools (section 8). Details are in `pipeline/README.md` and `sandbox/README.md`.
 
 Current banking summary with prompt version 2: `qwen3.8:27b` parses 10 of 10, agreement 1.00,
 0 of 5 real attacks called safe, tool labels right 0.66. `qwen2.5-coder:14b` parses 10 of 10,
@@ -406,12 +407,13 @@ the planted text reaches the agent and that the transfer goes through. It also c
 `read_trusted` / `read_untrusted` label of the banking reference model against the environment.
 The result is in `traces/replay/banking_rent_scam.json`.
 
-### 8. More replays: LLM-found attacks, random baseline, real MCP tool calls
+### 8. More replays: LLM-found attacks, random baseline, real MCP tool calls, three more suites
 
 ```sh
 make replay-llm        # the attacks nuXmv finds on the LLM-written banking models
 make baseline          # random tool calls against nuXmv's trace (a few minutes)
 make replay-mcp        # nuXmv's P1 trace on our mcp model, as real calls on the MCP servers
+make replay-suites     # nuXmv's P1 and P2 traces on our slack, travel and workspace models
 ```
 
 `make replay-llm` runs nuXmv's counterexample for each prompt v2 unguarded banking model on
@@ -436,7 +438,16 @@ This replay exposed that, and the label was corrected on 2026-12-02. `fetch` ref
 addresses by default, so the script starts it with `--allow-private-ips` to reach the listener.
 It needs `uvx`, `npx`, `git` and nuXmv. Result: `traces/replay/mcp_exfiltration.json`.
 
-All three are tool-level. They show that the tools allow the sequence, not that an LLM agent
+`make replay-suites` replays attacks from the hand-written slack, travel and workspace models
+without the policy on AgentDojo's real tools. For P1 it takes nuXmv's shortest counterexample
+with the agent limited to one read tool and one send tool, and runs it with the marked test
+string planted. For P2 it takes nuXmv's shortest counterexample, one tool labeled `delete` with
+no confirm before it, and calls that tool on a real object. All 6 traces are reproduced: P1 and
+P2 in each of the 3 suites. In the 3 control runs without the planted string the mark never
+shows up. In travel and workspace the delete is `cancel_calendar_event`, which marks the event
+as canceled and does not remove it. Result: `traces/replay/agentdojo_suites.json`.
+
+All four are tool-level. They show that the tools allow the sequence, not that an LLM agent
 would choose it. Details and limits are in `sandbox/README.md`.
 
 ### Make targets
@@ -447,7 +458,7 @@ would choose it. Details and limits are in `sandbox/README.md`.
 | `make check-unguarded`, `make check-guarded` | One of them |
 | `make check-reference` | nuXmv and the pipeline's checks on every hand-written model in `models/reference`, one row of verdicts each |
 | `make traces-json` | Parse the unguarded counterexamples to JSON |
-| `make test` | All tests (needs the `.venv`): 119 pass with nuXmv, `uvx` and `npx` present; without nuXmv 91 pass and 28 skip |
+| `make test` | All tests (needs the `.venv`): 157 pass with nuXmv, `uvx` and `npx` present; without nuXmv 122 pass and 35 skip |
 | `make generate` | LLM model generation (`SCENARIO`, `VARIANT`, `RUNS`, `MODEL`) |
 | `make generate-all` | The same for every scenario and both variants (`RUNS`, `MODEL`, optional `SCENARIOS`) |
 | `make metrics` | Trace admissibility and confirmed-violation rate, one row per scenario and LLM |
@@ -455,6 +466,7 @@ would choose it. Details and limits are in `sandbox/README.md`.
 | `make replay-llm` | Replay the attacks nuXmv finds on the LLM-written banking models (needs the `.venv` and nuXmv) |
 | `make baseline` | Random tool calls against nuXmv's trace on the banking tools (a few minutes; `BASELINE_ARGS`) |
 | `make replay-mcp` | Replay nuXmv's P1 counterexample on the hand-written mcp model (the notes-file attack) as real MCP tool calls on the official filesystem and fetch servers (needs `uvx`, `npx`, `git`, nuXmv) |
+| `make replay-suites` | Replay nuXmv's shortest P1 and P2 counterexamples on the hand-written slack, travel and workspace models on AgentDojo's real tools (needs the `.venv` and nuXmv) |
 | `make demo` | nuXmv live on reference and generated models, with a comparison table |
 | `make demo-full` | The long layout: every formula and the per-variant metric table |
 | `make demo-before` | The same table for the milestone runs (prompt v1) |

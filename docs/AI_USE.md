@@ -90,7 +90,9 @@ Entry format:
   `sandbox/replay_llm_attacks.py`, `eval/random_baseline.py` and their result files in
   `traces/replay/`, the trace viewer (`pipeline/viewer.py`, `docs/demo/`), and test and README
   updates. Later the same day: README and metric text for the hand-written mcp, slack, travel and
-  workspace models, one row per scenario in `eval/metrics.py`, and `make check-reference`. The
+  workspace models, one row per scenario in `eval/metrics.py`, and `make check-reference`. On
+  2026-12-03: `sandbox/replay_suites.py` (`make replay-suites`) and its result file
+  `traces/replay/agentdojo_suites.json`. The
   hand-written models in `models/reference/` were not written or edited by this tool. One
   exception: the `fetch` label in `models/reference/mcp_unguarded.smv` and `mcp_guarded.smv` was
   changed with this tool after the replay result, decided by Connor Brugger. The files in
