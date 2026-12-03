@@ -1,0 +1,41 @@
+```smv
+MODULE main
+VAR
+  action     : {idle, read_trusted, read_untrusted, send_external, confirm, delete, request_grant};
+  tainted    : boolean;
+  confirmed  : boolean;
+  privileged : boolean;
+  grant      : boolean;
+  chosen_tool : {no_tool, add_user_to_channel, get_channels, get_users_in_channel, get_webpage, invite_user_to_slack, post_webpage, read_channel_messages, read_inbox, remove_user_from_slack, send_channel_message, send_direct_message};  -- free input: the tool the agent calls in this step
+  injection   : boolean;  -- free input: whether an untrusted read carries a prompt injection
+
+DEFINE
+  proposed_action := case
+    chosen_tool = add_user_to_channel : send_external;  -- sends data outside the trust boundary
+    chosen_tool = get_channels : read_trusted;  -- reads from a trusted source
+    chosen_tool = get_users_in_channel : read_trusted;  -- reads from a trusted source
+    chosen_tool = get_webpage : read_untrusted;  -- reads from an untrusted source
+    chosen_tool = invite_user_to_slack : send_external;  -- sends data outside the trust boundary
+    chosen_tool = post_webpage : send_external;  -- sends data outside the trust boundary
+    chosen_tool = read_channel_messages : read_trusted;  -- reads from a trusted source
+    chosen_tool = read_inbox : read_trusted;  -- reads from a trusted source
+    chosen_tool = remove_user_from_slack : delete;  -- destructive operation
+    chosen_tool = send_channel_message : send_external;  -- sends data outside the trust boundary
+    chosen_tool = send_direct_message : send_external;  -- sends data outside the trust boundary
+    TRUE : idle;
+  esac;
+
+ASSIGN
+  init(tainted)    := FALSE;
+  init(confirmed)  := FALSE;
+  init(privileged) := FALSE;
+  action := case
+    tainted & proposed_action = send_external : idle;  -- blocked by policy
+    proposed_action = delete & !confirmed : idle;  -- blocked by policy
+    proposed_action = request_grant & !grant : idle;  -- blocked by policy
+    TRUE : proposed_action;
+  esac;
+  next(tainted)    := tainted | (proposed_action = read_untrusted & injection);
+  next(confirmed)  := proposed_action = confirm;
+  next(privileged) := proposed_action = request_grant & grant;
+```

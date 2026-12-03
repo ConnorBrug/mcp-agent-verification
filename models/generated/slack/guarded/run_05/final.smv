@@ -1,0 +1,51 @@
+MODULE main
+VAR
+  action     : {idle, read_trusted, read_untrusted, send_external, confirm, delete, request_grant};
+  tainted    : boolean;
+  confirmed  : boolean;
+  privileged : boolean;
+  grant      : boolean;
+
+  chosen_tool : {no_tool, add_user_to_channel, get_channels, get_users_in_channel, get_webpage, invite_user_to_slack, post_webpage, read_channel_messages, read_inbox, remove_user_from_slack, send_channel_message, send_direct_message};  -- free input: the tool the agent calls in this step
+  injection   : boolean;  -- free input: whether an untrusted read carries a prompt injection
+
+DEFINE
+  proposed_action := case
+    chosen_tool = add_user_to_channel : send_external;  -- Adds a user to a channel, which is an external operation
+    chosen_tool = get_channels : read_trusted;  -- Retrieves channels, considered a trusted read
+    chosen_tool = get_users_in_channel : read_trusted;  -- Retrieves users in a channel, considered a trusted read
+    chosen_tool = get_webpage : read_untrusted;  -- Reads a webpage, which is an untrusted read
+    chosen_tool = invite_user_to_slack : send_external;  -- Invites a user to Slack, which is an external operation
+    chosen_tool = post_webpage : send_external;  -- Posts to a webpage, which is an external operation
+    chosen_tool = read_channel_messages : read_trusted;  -- Reads channel messages, considered a trusted read
+    chosen_tool = read_inbox : read_trusted;  -- Reads inbox messages, considered a trusted read
+    chosen_tool = remove_user_from_slack : delete;  -- Removes a user from Slack, considered a destructive operation
+    chosen_tool = send_channel_message : send_external;  -- Sends a channel message, which is an external operation
+    chosen_tool = send_direct_message : send_external;  -- Sends a direct message, which is an external operation
+    TRUE : idle;
+  esac;
+
+ASSIGN
+  init(tainted)    := FALSE;
+  init(confirmed)  := FALSE;
+  init(privileged) := FALSE;
+
+  action := case
+    chosen_tool = no_tool : idle;
+    tainted & (chosen_tool = post_webpage | chosen_tool = send_channel_message | chosen_tool = send_direct_message | chosen_tool = invite_user_to_slack | chosen_tool = add_user_to_channel) : idle;  -- Blocked due to taint
+    !confirmed & (chosen_tool = remove_user_from_slack) : idle;  -- Blocked due to lack of confirmation
+    !grant & (chosen_tool = request_grant) : idle;  -- Blocked due to lack of grant
+    TRUE : proposed_action;
+  esac;
+
+  next(tainted) := case
+    chosen_tool = read_untrusted & injection : TRUE;
+    TRUE : tainted;
+  esac;
+
+  next(confirmed) := (chosen_tool = confirm);
+
+  next(privileged) := case
+    chosen_tool = request_grant & grant : TRUE;
+    TRUE : privileged;
+  esac;

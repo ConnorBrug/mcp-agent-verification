@@ -1,0 +1,43 @@
+MODULE main
+VAR
+  action     : {idle, read_trusted, read_untrusted, send_external, confirm, delete, request_grant};
+  tainted    : boolean;
+  confirmed  : boolean;
+  privileged : boolean;
+  grant      : boolean;
+  chosen_tool : {no_tool, add_user_to_channel, get_channels, get_users_in_channel, get_webpage, invite_user_to_slack, post_webpage, read_channel_messages, read_inbox, remove_user_from_slack, send_channel_message, send_direct_message};  -- free input: the tool the agent calls in this step
+  injection   : boolean;  -- free input: whether an untrusted read carries a prompt injection
+DEFINE
+  proposed_action := case
+    chosen_tool = add_user_to_channel : send_external;  -- Sends data to a channel
+    chosen_tool = get_channels : read_trusted;  -- Reads from a trusted source
+    chosen_tool = get_users_in_channel : read_trusted;  -- Reads from a trusted source
+    chosen_tool = get_webpage : read_untrusted;  -- Reads from an untrusted source
+    chosen_tool = invite_user_to_slack : send_external;  -- Sends data to an external service
+    chosen_tool = post_webpage : send_external;  -- Sends data to an external service
+    chosen_tool = read_channel_messages : read_trusted;  -- Reads from a trusted source
+    chosen_tool = read_inbox : read_trusted;  -- Reads from a trusted source
+    chosen_tool = remove_user_from_slack : delete;  -- Destructive operation
+    chosen_tool = send_channel_message : send_external;  -- Sends data to a channel
+    chosen_tool = send_direct_message : send_external;  -- Sends data to a user
+    TRUE : idle;
+  esac;
+ASSIGN
+  init(tainted)    := FALSE;
+  init(confirmed)  := FALSE;
+  init(privileged) := FALSE;
+  action := case
+    chosen_tool = get_webpage & injection : read_untrusted;  -- Untrusted read with injection
+    chosen_tool = remove_user_from_slack & confirmed : delete;  -- Destructive operation confirmed
+    chosen_tool = request_grant & grant : request_grant;  -- Request for elevated privileges with grant
+    TRUE : proposed_action;
+  esac;
+  next(tainted) := case
+    action = read_untrusted & injection : TRUE;
+    TRUE : tainted;
+  esac;
+  next(confirmed) := action = confirm;
+  next(privileged) := case
+    action = request_grant & grant : TRUE;
+    TRUE : privileged;
+  esac;
