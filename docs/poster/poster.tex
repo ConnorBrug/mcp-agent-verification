@@ -23,8 +23,13 @@
 \usepackage{qrcode}
 \renewcommand{\familydefault}{\sfdefault}
 \pagestyle{empty}
-\pdfinfo{/Title (Can we trust a proof that an AI agent is safe?)
-  /Author (Teo Kitanovski, Connor Brugger, Xiaodi Shao)}
+% Links in the PDF: the QR code and the "Live demo" line open the trace viewer (GitHub Pages, served
+% from docs/), the repository address opens the repository.
+\usepackage[hidelinks]{hyperref}
+\hypersetup{pdftitle={Can we trust a proof that an AI agent is safe?},
+  pdfauthor={Teo Kitanovski, Connor Brugger, Xiaodi Shao}}
+\newcommand{\demourl}{https://connorbrug.github.io/mcp-agent-verification/}
+\newcommand{\repourl}{https://github.com/ConnorBrug/mcp-agent-verification}
 \setlength{\parindent}{0pt}
 
 % Same colors as docs/milestone/slides.tex and the trace viewer.
@@ -153,13 +158,14 @@
   \end{tabular}\par\vspace{0.2\U}
   {\fs{36}CS 3892 Formal Methods, Group B, Vanderbilt University\par}
   \end{minipage}};
-% code, how to run it, QR
+% live demo (QR code), code, how to run it
 \node[anchor=north east,inner sep=0.3\U,fill=white] (qr) at (47.3,35.72)
-  {\qrcode[height=2.6\U]{https://github.com/ConnorBrug/mcp-agent-verification}};
+  {\qrcode[height=2.6\U]{\demourl}};
 \node[anchor=north east,inner sep=0pt,text=white] at (43.85,35.55) {%
   \begin{minipage}[t]{6.6\U}\raggedleft
-  {\fine\act{github.com/ConnorBrug/}\par\act{mcp-agent-verification}\par}\vspace{0.18\U}
-  {\fs{38}\textbf{Run it:} \act{make example}\par}\vspace{0.14\U}
+  {\fs{34}\bfseries\href{\demourl}{Live demo: scan or click}\par}\vspace{0.12\U}
+  {\fine\href{\repourl}{\act{github.com/ConnorBrug/}}\par\href{\repourl}{\act{mcp-agent-verification}}\par}\vspace{0.12\U}
+  {\fine\textbf{Run it:} \act{make example}\par}
   {\fine 119 tests pass\par}
   \end{minipage}};
 

@@ -53,10 +53,10 @@ Files: `poster.tex` (source), `poster.pdf` (the file to submit, 48 x 36 in, one 
 
 ## Before printing
 
-- Commit and push first. The QR code leads to the GitHub repository, so `make viewer`, `docs/demo/` and all 119 tests must be there. Then check in a fresh clone that `make viewer` and `make test` give what the poster says.
+- Commit and push first. The QR code and the line "Live demo: scan or click" open the trace viewer at `https://connorbrug.github.io/mcp-agent-verification/` (GitHub Pages, served from `docs/` on `main`; `docs/index.html` forwards to `docs/demo/`). The printed repository address is a link to the GitHub repository. So `docs/demo/index.html` must be pushed, and `make viewer` and all 119 tests must work in a fresh clone.
 - Rerun `make example`, `make demo` and `make test`, and compare with the poster. Update "119 tests pass" if it changed. Run `make test` alone. The live MCP test uses one fixed folder, `.replay_mcp_tmp`, so two test runs at the same time break each other.
 - Rebuild, then check: `pdfinfo poster.pdf` says 1 page, 3456 x 2592 pts, and shows the title and the three authors. `pdffonts poster.pdf` shows every font embedded. `pdfimages -list poster.pdf` shows one image at 150 ppi or more.
 - Look at the PDF at 100% along the bottom edge of every panel and row. TikZ does not warn when text runs past a box.
 - Check that the screenshot is in the PDF and not the gray box.
-- Scan the QR code with a phone from the PDF at 100% and check that the repository is public.
+- Scan the QR code with a phone from the PDF at 100% and check that the live viewer opens and plays. Checked on 2026-12-03: the code decodes to the address above and the page loads. `pdfinfo -url poster.pdf` lists the four links.
 - Submit `poster.pdf` by Thursday, December 3, 2026.
