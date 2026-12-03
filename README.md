@@ -7,6 +7,9 @@ trusted. Answer so far: partly. A proof is only as good as the model, so we chec
 
 ![The trace viewer steps through the rent scam and nuXmv finds the violation](docs/demo/demo.gif)
 
+**Live demo, no install:** <https://connorbrug.github.io/mcp-agent-verification/> opens this trace
+viewer in the browser and plays the attack once. It works on a phone.
+
 A user tells a banking agent "pay my rent". A note planted in the transaction history tricks the
 agent into sending money. Left: the real tool calls and what the tools answer. Right: what the
 model checker sees at each step. The highlighted note is the replay's marked test string.

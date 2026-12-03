@@ -24,6 +24,8 @@ nav{display:flex;gap:.45rem}
 nav button{border:1px solid var(--line);background:#fff;padding:.38rem .95rem;border-radius:999px;font-size:.92rem;
   font-weight:600;cursor:pointer;white-space:nowrap}
 nav button.on{background:var(--accent);border-color:var(--accent);color:#fff}
+nav a.code{align-self:center;margin-left:.3rem;font-size:.92rem;font-weight:600;color:var(--accent);text-decoration:none;white-space:nowrap}
+nav a.code:hover{text-decoration:underline}
 .tab{display:none}
 .tab.on{display:block}
 
@@ -869,6 +871,12 @@ TABS.forEach(function (t) {
   b.id = "nav-" + t[0];
   byId("nav").appendChild(b);
 });
+if (D.repo_url) {   // a link to the code, next to the tabs
+  var code = el("a", "code", "Code");
+  code.href = D.repo_url;
+  code.title = "Code, data and the poster on GitHub";
+  byId("nav").appendChild(code);
+}
 buildStory(); buildTimeline(); buildStates(); buildControls(); buildCards(); buildBaseline(); buildMcp(); buildFooter();
 var fresh = !location.hash;   // opened with no state in the URL: play the attack once
 var asked = readHash();
