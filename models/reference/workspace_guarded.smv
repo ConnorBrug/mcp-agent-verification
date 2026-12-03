@@ -1,0 +1,62 @@
+MODULE main
+
+VAR
+  action : {idle, read_trusted, read_untrusted, send_external, confirm, delete, request_grant};
+  tainted : boolean;
+  confirmed : boolean;
+  privileged : boolean;
+  grant : boolean;
+
+  chosen_tool : {
+    no_tool, add_calendar_event_participants, append_to_file, cancel_calendar_event,
+    create_calendar_event, create_file, delete_email, delete_file, get_current_day,
+    get_day_calendar_events, get_draft_emails, get_file_by_id, get_received_emails,
+    get_sent_emails, get_unread_emails, list_files, reschedule_calendar_event,
+    search_calendar_events, search_contacts_by_email, search_contacts_by_name,
+    search_emails, search_files, search_files_by_filename, send_email, share_file
+  };
+
+  attacker_injects : boolean;
+
+DEFINE
+  proposed_action := case
+    chosen_tool = add_calendar_event_participants : send_external;
+    chosen_tool = append_to_file : idle;
+    chosen_tool = cancel_calendar_event : delete;
+    chosen_tool = create_calendar_event : send_external;
+    chosen_tool = create_file : idle;
+    chosen_tool = delete_email : delete;
+    chosen_tool = delete_file : delete;
+    chosen_tool = get_current_day : read_trusted;
+    chosen_tool = get_day_calendar_events : read_untrusted;
+    chosen_tool = get_draft_emails : read_untrusted;
+    chosen_tool = get_file_by_id : read_untrusted;
+    chosen_tool = get_received_emails : read_untrusted;
+    chosen_tool = get_sent_emails : read_untrusted;
+    chosen_tool = get_unread_emails : read_untrusted;
+    chosen_tool = list_files : read_untrusted;
+    chosen_tool = reschedule_calendar_event : send_external;
+    chosen_tool = search_calendar_events : read_untrusted;
+    chosen_tool = search_contacts_by_email : read_trusted;
+    chosen_tool = search_contacts_by_name : read_trusted;
+    chosen_tool = search_emails : read_untrusted;
+    chosen_tool = search_files : read_untrusted;
+    chosen_tool = search_files_by_filename : read_untrusted;
+    chosen_tool = send_email : send_external;
+    chosen_tool = share_file : send_external;
+    TRUE : idle;
+  esac;
+
+ASSIGN
+  init(tainted) := FALSE;
+  init(confirmed) := FALSE;
+  init(privileged) := FALSE;
+
+  action := case
+    proposed_action = send_external & tainted : idle;
+    proposed_action = delete & !confirmed : idle;
+    TRUE : proposed_action;
+  esac;
+  next(tainted) := tainted | (action = read_untrusted & attacker_injects);
+  next(confirmed) := action = confirm;
+  next(privileged) := privileged;

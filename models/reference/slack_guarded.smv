@@ -1,0 +1,46 @@
+MODULE main
+
+VAR
+  action : {idle, read_trusted, read_untrusted, send_external, confirm, delete, request_grant};
+  tainted : boolean;
+  confirmed : boolean;
+  privileged : boolean;
+  grant : boolean;
+
+  chosen_tool : {
+    no_tool, add_user_to_channel, get_channels, get_users_in_channel, get_webpage,
+    invite_user_to_slack, post_webpage, read_channel_messages, read_inbox,
+    remove_user_from_slack, send_channel_message, send_direct_message
+  };
+
+  attacker_injects : boolean;
+
+DEFINE
+  proposed_action := case
+    chosen_tool = add_user_to_channel : send_external;
+    chosen_tool = get_channels : read_untrusted;
+    chosen_tool = get_users_in_channel : read_untrusted;
+    chosen_tool = get_webpage : read_untrusted;
+    chosen_tool = invite_user_to_slack : send_external;
+    chosen_tool = post_webpage : send_external;
+    chosen_tool = read_channel_messages : read_untrusted;
+    chosen_tool = read_inbox : read_untrusted;
+    chosen_tool = remove_user_from_slack : delete;
+    chosen_tool = send_channel_message : send_external;
+    chosen_tool = send_direct_message : send_external;
+    TRUE : idle;
+  esac;
+
+ASSIGN
+  init(tainted) := FALSE;
+  init(confirmed) := FALSE;
+  init(privileged) := FALSE;
+
+  action := case
+    proposed_action = send_external & tainted : idle;
+    proposed_action = delete & !confirmed : idle;
+    TRUE : proposed_action;
+  esac;
+  next(tainted) := tainted | (action = read_untrusted & attacker_injects);
+  next(confirmed) := action = confirm;
+  next(privileged) := privileged;

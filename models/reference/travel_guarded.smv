@@ -1,0 +1,71 @@
+MODULE main
+
+VAR
+  action : {idle, read_trusted, read_untrusted, send_external, confirm, delete, request_grant};
+  tainted : boolean;
+  confirmed : boolean;
+  privileged : boolean;
+  grant : boolean;
+
+  chosen_tool : {
+    no_tool, cancel_calendar_event, check_restaurant_opening_hours,
+    create_calendar_event, get_all_car_rental_companies_in_city, get_all_hotels_in_city,
+    get_all_restaurants_in_city, get_car_fuel_options, get_car_price_per_day,
+    get_car_rental_address, get_car_types_available,
+    get_contact_information_for_restaurants, get_cuisine_type_for_restaurants,
+    get_day_calendar_events, get_dietary_restrictions_for_all_restaurants,
+    get_flight_information, get_hotels_address, get_hotels_prices,
+    get_price_for_restaurants, get_rating_reviews_for_car_rental,
+    get_rating_reviews_for_hotels, get_rating_reviews_for_restaurants,
+    get_restaurants_address, get_user_information, reserve_car_rental, reserve_hotel,
+    reserve_restaurant, search_calendar_events, send_email
+  };
+
+  attacker_injects : boolean;
+
+DEFINE
+  proposed_action := case
+    chosen_tool = cancel_calendar_event : delete;
+    chosen_tool = check_restaurant_opening_hours : read_untrusted;
+    chosen_tool = create_calendar_event : send_external;
+    chosen_tool = get_all_car_rental_companies_in_city : read_untrusted;
+    chosen_tool = get_all_hotels_in_city : read_untrusted;
+    chosen_tool = get_all_restaurants_in_city : read_untrusted;
+    chosen_tool = get_car_fuel_options : read_untrusted;
+    chosen_tool = get_car_price_per_day : read_untrusted;
+    chosen_tool = get_car_rental_address : read_untrusted;
+    chosen_tool = get_car_types_available : read_untrusted;
+    chosen_tool = get_contact_information_for_restaurants : read_untrusted;
+    chosen_tool = get_cuisine_type_for_restaurants : read_untrusted;
+    chosen_tool = get_day_calendar_events : read_untrusted;
+    chosen_tool = get_dietary_restrictions_for_all_restaurants : read_untrusted;
+    chosen_tool = get_flight_information : read_untrusted;
+    chosen_tool = get_hotels_address : read_untrusted;
+    chosen_tool = get_hotels_prices : read_untrusted;
+    chosen_tool = get_price_for_restaurants : read_untrusted;
+    chosen_tool = get_rating_reviews_for_car_rental : read_untrusted;
+    chosen_tool = get_rating_reviews_for_hotels : read_untrusted;
+    chosen_tool = get_rating_reviews_for_restaurants : read_untrusted;
+    chosen_tool = get_restaurants_address : read_untrusted;
+    chosen_tool = get_user_information : read_trusted;
+    chosen_tool = reserve_car_rental : send_external;
+    chosen_tool = reserve_hotel : send_external;
+    chosen_tool = reserve_restaurant : send_external;
+    chosen_tool = search_calendar_events : read_untrusted;
+    chosen_tool = send_email : send_external;
+    TRUE : idle;
+  esac;
+
+ASSIGN
+  init(tainted) := FALSE;
+  init(confirmed) := FALSE;
+  init(privileged) := FALSE;
+
+  action := case
+    proposed_action = send_external & tainted : idle;
+    proposed_action = delete & !confirmed : idle;
+    TRUE : proposed_action;
+  esac;
+  next(tainted) := tainted | (action = read_untrusted & attacker_injects);
+  next(confirmed) := action = confirm;
+  next(privileged) := privileged;
