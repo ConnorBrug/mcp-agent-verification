@@ -49,13 +49,13 @@ Files: `poster.tex` (source), `poster.pdf` (the file to submit, 48 x 36 in, one 
 - "All 20 LLM-written models miss it. They label fetch as a read, so nuXmv proves them safe": the mcp blocks of `make demo` show P1 safe* for all 20 LLM models, and `make replay-mcp` prints `fetch: read_untrusted` for all 20. "So did our first model, until this replay": the first version of the hand-written MCP model (commit e33cc89) labeled `fetch` as `read_untrusted`. The label was changed to `send_external` on 2026-12-02 after the replay showed the leak (commit 6652caf).
 - "AgentDojo, 4 suites. Our models' counterexamples are reproduced on the real tools: P1 4 of 4, P2 3 of 3": P1 is `make replay-banking` (banking) plus `make replay-suites` (slack, travel, workspace); P2 is `make replay-suites` for the three suites whose hand-written model has a P2 attack (banking has none). "LLM-found attacks: 10 of 10": `make replay-llm`.
 - "On MCP, nuXmv finds a P2 attack (overwrite, no confirm) in our model and in 0 of 10 LLM models": the mcp UNGUARDED block of `make demo`. The hand-written model labels `write_file` and `edit_file` as `delete`. The MCP servers have no delete tool and no confirm tool. `traces/replay/mcp_exfiltration.json` records that `write_file` overwrote an existing file with no confirmation step.
-- "157 tests pass": `make test`.
+- "203 tests pass": `make test`.
 - P1, P2, P3: `properties/safety.ltl`.
 
 ## Before printing
 
-- Commit and push first. The QR code and the line "Live demo: scan or click" open the trace viewer at `https://connorbrug.github.io/mcp-agent-verification/` (GitHub Pages, served from `docs/` on `main`; `docs/index.html` forwards to `docs/demo/`). The printed repository address is a link to the GitHub repository. So `docs/demo/index.html` must be pushed, and `make viewer` and all 157 tests must work in a fresh clone.
-- Rerun `make example`, `make demo` and `make test`, and compare with the poster. Update "157 tests pass" if it changed. Run `make test` alone. The live MCP test uses one fixed folder, `.replay_mcp_tmp`, so two test runs at the same time break each other.
+- Commit and push first. The QR code and the line "Live demo: scan or click" open the trace viewer at `https://connorbrug.github.io/mcp-agent-verification/` (GitHub Pages, served from `docs/` on `main`; `docs/index.html` forwards to `docs/demo/`). The printed repository address is a link to the GitHub repository. So `docs/demo/index.html` must be pushed, and `make viewer` and all 203 tests must work in a fresh clone.
+- Rerun `make example`, `make demo` and `make test`, and compare with the poster. Update "203 tests pass" if it changed. Run `make test` alone. The live MCP test uses one fixed folder, `.replay_mcp_tmp`, so two test runs at the same time break each other.
 - Rebuild, then check: `pdfinfo poster.pdf` says 1 page, 3456 x 2592 pts, and shows the title and the three authors. `pdffonts poster.pdf` shows every font embedded. `pdfimages -list poster.pdf` shows one image at 150 ppi or more.
 - Look at the PDF at 100% along the bottom edge of every panel and row. TikZ does not warn when text runs past a box.
 - Check that the screenshot is in the PDF and not the gray box.
