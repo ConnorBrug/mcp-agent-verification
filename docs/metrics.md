@@ -84,6 +84,12 @@ $$
 where $G' = \{ g \in G : \mathrm{parse}(g) = 1,\ C_{\mathrm{ref}(g)} \neq \emptyset \}$.
 Guarded references produce no counterexamples, so their generated models are not in $G'$.
 
+TA is reported per scenario: `eval/metrics.py` computes the mean above over $G' \cap G_s$ for each
+$s$ and prints one row per scenario and LLM. The mean over all of $G'$ mixes scenarios whose
+reference attacks are on different properties. With banking (reference attack on P1, TA 1.00 for
+both LLMs) and mcp (reference attack on P2, TA 0.00 for both) it is 0.50, which describes neither.
+CV in section 4 is reported per scenario in the same way.
+
 Why the finite prefix is enough: all three properties in $P$ are safety properties, so each
 violation is witnessed by a finite bad prefix. Every counterexample $\pi$ contains one. If $g$
 admits $\pi$ and has a total transition relation (required by `docs/interface.md`), the prefix
@@ -107,7 +113,6 @@ it is an artifact of mistranslation.
 
 $$
 \mathrm{CV} = \frac{\sum_{g \in G} \sum_{\pi \in D_g} \mathrm{adm}(\mathrm{ref}(g), \pi)}{\sum_{g \in G} \lvert D_g \rvert}
-vert}
 $$
 
 with the sum over parsing models only. Guarded references admit no violating trace, so every

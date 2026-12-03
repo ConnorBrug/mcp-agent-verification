@@ -89,7 +89,9 @@ Entry format:
 - **What it produced:** The poster draft in `docs/poster/`, `sandbox/replay_mcp.py`,
   `sandbox/replay_llm_attacks.py`, `eval/random_baseline.py` and their result files in
   `traces/replay/`, the trace viewer (`pipeline/viewer.py`, `docs/demo/`), and test and README
-  updates. The files in `models/generated/` are output of the pipeline's LLMs, not of this tool.
+  updates. Later the same day: README and metric text for the hand-written mcp, slack, travel and
+  workspace models, one row per scenario in `eval/metrics.py`, and `make check-reference`. The
+  hand-written models in `models/reference/` were not written or edited by this tool. The files in `models/generated/` are output of the pipeline's LLMs, not of this tool.
 - **Prompt summary:** Answer the milestone feedback: a poster built on the running example, real
   MCP tool calls, replay of the LLM-found attacks, and a random baseline.
 - **Human review:** Pending.

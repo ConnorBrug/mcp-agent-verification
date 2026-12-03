@@ -89,5 +89,8 @@ false. Its `final.smv` is the last attempt and is committed as generated.
 To see the verdicts of every run next to the reference models, run `make demo` from the repo root
 (newest prompt version) or `make demo-before` (version 1).
 
+There are no runs for slack, travel or workspace. Their hand-written models are in
+`models/reference/`; `make check-reference` prints their verdicts.
+
 Commit runs exactly as generated. Do not hand-fix them; failures are data for the parse-rate
 metric. Parse rate before repair comes from attempt 0, after repair from the last attempt.

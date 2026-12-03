@@ -203,8 +203,8 @@ mapping, which can differ from the live check.
 
 Banking runs 11 to 20: the same two LLMs and settings as the milestone, 5 unguarded and 5 guarded
 runs each. Settings and dates are in `models/generated/README.md`. The numbers below were produced
-on 2026-12-02 with `make demo` and `make metrics` (v2 columns) and with `make demo-before` and
-`make metrics METRICS_ARGS="--prompt-version 1"` (v1 columns). The first-try rows come from
+on 2026-12-02 with `make demo` and `make metrics` (v2 columns, banking rows) and with
+`make demo-before` and `make metrics METRICS_ARGS="--prompt-version 1"` (v1 columns). The first-try rows come from
 `make demo-full`.
 
 | Banking, 10 runs per LLM | `qwen2.5-coder:14b` v1 | `qwen2.5-coder:14b` v2 | `qwen3.8:27b` v1 | `qwen3.8:27b` v2 |
@@ -224,6 +224,12 @@ and the row counts the parsing unguarded models that report P1 as holding. "Pass
 includes the sanity checks, which exist only for v2, so for v1 it equals the parse row. The v1
 models have no `chosen_tool`, so their tool labels cannot be read by the checker. With 10 runs per
 LLM these rates are rough.
+
+TA and CV are reported per scenario. `make metrics` prints one row per scenario and LLM. Until
+2026-12-02 it printed one pooled row per LLM. When the hand-written mcp models were added, that
+row showed TA 0.50 for both LLMs: the mean of banking 1.00 (10 of 10 models allow the reference's
+P1 attack) and mcp 0.00 (0 of 10 allow its P2 attack). Both halves are real, but 0.50 describes
+neither scenario, so the script no longer pools. The banking numbers in the table did not change.
 
 The same v2 runs per variant, from `make demo-full`:
 
@@ -309,12 +315,49 @@ LLM-found attacks are replayed on the real tools.
 filesystem; 27 tools, schemas in `schemas/mcp.json`): 5 unguarded and 5 guarded runs per LLM, all
 with prompt version 2, generated on 2026-12-02 (UTC).
 
-The hand-written reference models for mcp were added on 2026-12-02, after these runs. `make demo`
-now compares against them: agreement 0.83 for both LLMs, 5 of 5 real attacks called safe, tool
-labels right 0.43 (`qwen2.5-coder:14b`) and 0.37 (`qwen3.8:27b`). The reference without the policy
-has a P2 attack, because it labels `edit_file` and `write_file` as `delete`. No LLM model maps a
-tool to `delete`, so all 10 miss it. Like the LLM models, the reference labels `fetch` as a read,
-so P1 cannot fail in it either. This section has not been reworked around these numbers yet.
+### Comparison with the hand-written mcp models
+
+The hand-written reference models for mcp were added on 2026-12-02, after these runs. Numbers
+from `make demo`, `make demo-full`, `make metrics` and `make check-reference`:
+
+| mcp, 10 runs per LLM | `qwen2.5-coder:14b` | `qwen3.8:27b` |
+|---|---|---|
+| Agreement (strict) | 0.83 | 0.83 |
+| Agreement without the policy / with it | 0.67 / 1.00 | 0.67 / 1.00 |
+| Real attacks it called safe | 5 of 5 | 5 of 5 |
+| Tool labels right | 0.43 | 0.37 |
+| TA | 0.00 | 0.00 |
+| CV (confirmed / found) | n/a (0 / 0) | n/a (0 / 0) |
+
+How to read this:
+
+- **The one tested result is P2 without the policy, and the LLM models miss it.** The reference
+  labels `write_file` and `edit_file` as `delete`, because they can destroy file content. nuXmv's
+  attack is a single `delete` step with no confirm before it. The MCP servers have no delete tool,
+  so in plain words the attack is an overwrite without confirmation. No LLM model maps any tool to
+  `delete` (both tools are `idle` in 20 of 20), so 0 of 10 models without the policy have the
+  attack and TA is 0.00. `make replay-mcp` confirms on the real server that `write_file`
+  overwrites an existing file with no confirmation step. `edit_file` has no such effect check.
+- **0.83 is the score of always saying safe.** The reference gives 30 verdicts for the 10 models
+  of one LLM and 5 of them are attacks. A model that says safe every time gets 25 of 30. That is
+  what both LLMs do here.
+- **The other agreement is between verdicts that test nothing.** In the reference without the
+  policy, P1 and P3 are `safe*`. In the reference with the policy all three are `safe*`: no tool
+  maps to `confirm`, so the policy blocks `write_file` and `edit_file` every time. The 1.00 with
+  the policy and the P1 and P3 matches without it do not show that the LLM models are right.
+- **The reference is not an answer key for P1 on mcp.** Like all 20 LLM models it labels `fetch`
+  as `read_untrusted`, so no tool sends and P1 cannot fail. `make replay-mcp` shows the leak
+  through `fetch` on the real servers. One action per tool cannot say that `fetch` reads and
+  sends. With `fetch` labeled `send_external` the reference would have a P1 attack and the mcp
+  numbers above would change. That choice is open.
+- **What the reference is good for.** Its read labels match the real servers on all 17 read tools
+  in the label check of `traces/replay/mcp_exfiltration.json` (15 where planted text surfaces are
+  `read_untrusted`; `get_file_info` and `list_allowed_directories` are `read_trusted`). So the
+  label share (0.43, 0.37) is measured against labels that were checked on the servers.
+  `read_media_file` is not in that check.
+- CV is n/a because nuXmv finds no attack in any LLM mcp model.
+
+### The LLM-written mcp models
 
 | Model | Variant | Passes every check, first try | Parse, first try | Parse, after repair |
 |---|---|---|---|---|
@@ -346,7 +389,35 @@ The labels, counted over the 10 final models per LLM:
   `git_commit`, `git_checkout`, `git_create_branch`, `git_reset`) is `idle` in 20 of 20.
 
 Two causes. First, the interface gives each tool one action. `fetch` reads an untrusted page and
-also sends data out in the URL it requests, and the models pick the read. Second, the abstract
-actions have no "write" or "overwrite", so tools that change files and git history end up as
-`idle`. `make replay-mcp` shows on the real servers that the read-then-fetch sequence does send
-data out; see `sandbox/README.md`.
+also sends data out in the URL it requests, and the models pick the read. The hand-written model
+makes the same choice. Second, the abstract actions have no "write" or "overwrite". The LLMs
+label every writing tool `idle`. The hand-written model labels `write_file` and `edit_file` as
+`delete`, because they can destroy file content, and the other writing tools as `idle`.
+`make replay-mcp` shows on the real servers that the read-then-fetch sequence does send data out;
+see `sandbox/README.md`.
+
+## Hand-written models without LLM runs: slack, travel, workspace
+
+Hand-written models for the AgentDojo slack (11 tools), travel (28) and workspace (24) suites were
+added on 2026-12-02. `models/generated/` has no runs for them, so there is no agreement, false-safe,
+label, TA or CV number for these suites. `make demo` and `make metrics` do not show them.
+`make check-reference` runs nuXmv and the pipeline's checks on every hand-written model:
+
+| Hand-written model | P1 | P2 | P3 |
+|---|---|---|---|
+| slack, travel, workspace without the policy | ATTACK | ATTACK | `safe*` |
+| slack, travel, workspace with the policy | safe | `safe*` | `safe*` |
+
+All six pass every check and map every tool of their schema. P3 tests nothing because no tool asks
+for privilege. With the policy P2 is `safe*` because no tool maps to `confirm`: the policy blocks
+every delete, it does not show a delete that runs after a confirmation. The same holds for the
+banking and mcp models.
+
+Known limits of the hand-written labels, the same for every scenario:
+
+- One action per tool. A tool that reads and sends (`fetch` in mcp, `get_webpage` in slack) or
+  deletes and sends (`cancel_calendar_event`) gets one label, and the other effect is not modeled.
+- Some labels are judgment calls. Overwriting counts as `delete` in mcp (`write_file`,
+  `edit_file`) but `update_password` and `update_user_info` are `idle` in banking. The workspace
+  contact searches are `read_trusted`, although AgentDojo builds the contact list from the people
+  in the inbox's emails. A label share on these suites would depend on such choices.

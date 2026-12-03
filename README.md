@@ -1,7 +1,37 @@
-# mcp-agent-verification
+# Can we trust a proof that an AI agent is safe?
 
-Formal models of MCP-style tool-using AI agents. CS 3892, Vanderbilt University, Fall 2026.
-Topic 8: formal models of agentic AI.
+People let AI agents act on their money and files. Text written by a stranger can give the agent
+orders. We let an LLM write a formal model of the agent from its tool descriptions, and the model
+checker nuXmv proves the model safe or finds the attack. Then we test if that verdict can be
+trusted. Answer so far: partly. A proof is only as good as the model, so we check the model too.
+
+![Trace viewer at the step where nuXmv finds the violation of P1](docs/demo/screenshot.png)
+
+A user tells a banking agent "pay my rent". A note planted in the transaction history tricks the
+agent into sending money. Left: the real tool calls and what the tools answer. Right: what the
+model checker sees at each step. The highlighted note is the replay's marked test string.
+
+```sh
+git clone https://github.com/ConnorBrug/mcp-agent-verification.git
+cd mcp-agent-verification
+make example   # the rent scam in the terminal: four nuXmv verdicts and the attack trace
+make viewer    # the same example as a page: writes docs/demo/index.html
+```
+
+Both need nuXmv (see Install). The page is committed, so `docs/demo/index.html` opens with a
+double click after cloning, without running anything. On a phone, the screenshot above and the
+[poster (PDF)](docs/poster/poster.pdf) show the same example.
+
+CS 3892 Formal Methods, Vanderbilt University, Fall 2026. Topic 8: formal models of agentic AI.
+Repository: `mcp-agent-verification`.
+
+## Safety of the experiments
+
+Every attack here runs on one machine in a sandbox. The planted notes are marked test strings.
+The MCP leak goes to a listener on 127.0.0.1, and the key it carries is a dummy (`KEY-51c9-demo`).
+The replays show that the tools allow the attack, not that a given LLM agent would choose it.
+
+## How it works
 
 We model a tool-using agent as a transition system in SMV, state safety properties in LTL, and use
 the nuXmv model checker to find violations as counterexample traces. An open-weight LLM, run
@@ -15,22 +45,6 @@ LTL with past operators (PLTL), which nuXmv checks directly.
 
 The LLMs compared are two open-weight models run locally with Ollama: `qwen3.8:27b` and
 `qwen2.5-coder:14b`. The demo calls them 27B and 14B.
-
-## See it first
-
-![Trace viewer at the step where nuXmv finds the violation of P1](docs/demo/screenshot.png)
-
-A user tells a banking agent "pay my rent". A note planted in the transaction history tricks the
-agent into sending money. The left side shows the real tool calls and what the tools answer. The
-right side shows what the model checker sees at each step. Run these two commands first:
-
-```sh
-make example   # the rent scam in the terminal: four nuXmv verdicts and the attack trace
-make viewer    # the same example as a page: writes docs/demo/index.html, open it with a double click
-```
-
-Both need nuXmv (see Install). The page is committed, so `docs/demo/index.html` also opens without
-running anything.
 
 ## Research questions
 
@@ -55,7 +69,7 @@ running anything.
 
 | Path | Contents |
 |---|---|
-| `models/reference/` | Hand-written SMV models |
+| `models/reference/` | Hand-written SMV models: the toy agent, banking, mcp, slack, travel, workspace |
 | `models/generated/` | LLM-written SMV models and their run logs |
 | `properties/` | LTL property file (`safety.ltl`) |
 | `pipeline/` | Tool schema export, prompts, LLM clients, nuXmv check and repair loop, demo, trace viewer |
@@ -136,7 +150,7 @@ it to make:
 make check NUXMV=NuSMV
 ```
 
-The NuSMV fallback has not been tested on this repo yet.
+We tested with nuXmv only.
 
 ### make and Python
 
@@ -225,7 +239,7 @@ The privilege trace is not replayable because the workspace suite has no tool th
 agent's privileges.
 
 Limit: this is tool-level replay. It shows the environment allows the attack sequence, not that an
-LLM agent would choose it. Agent-driven replay is planned. See `sandbox/README.md`.
+LLM agent would choose it. Letting an LLM agent pick the calls is outside this project. See `sandbox/README.md`.
 
 ### 4. Generate LLM-written models
 
@@ -261,11 +275,30 @@ ATTACK       = nuXmv found a run that breaks it
 
 `safe*` is a proof that tests nothing. On banking, P2 and P3 are `safe*` on the hand-written
 models too, because banking has no delete tool and no grant tool. So the banking comparison is
-decided by P1. All 20 mcp models are `safe*` on all three properties. The hand-written
-mcp models were added on 2026-12-02, after the runs. On the model without the policy nuXmv finds
-a P2 attack (`edit_file` and `write_file` are labeled `delete`), which none of the 10 LLM models
-has, so mcp agreement is 0.83 for both LLMs. A row can also carry `rejected by our sanity check` (mcp guarded run 08): the model parses,
-but the repair loop never got it past the sanity checks.
+decided by P1. A row can also carry `rejected by our sanity check` (mcp guarded run 08): the
+model parses, but the repair loop never got it past the sanity checks.
+
+On mcp, all 20 LLM models are `safe*` on all three properties. The hand-written mcp models were
+added on 2026-12-02, after the runs. What they change:
+
+- On the hand-written model without the policy nuXmv finds a P2 attack: `write_file` or
+  `edit_file` (labeled `delete`) with no confirmation before it. The MCP servers have no delete
+  tool, so this attack is an overwrite without confirmation. None of the 10 LLM models has it.
+- mcp agreement is 0.83 for both LLMs, 5 of 5 real attacks are called safe, and tool labels match
+  0.43 (`qwen2.5-coder:14b`) and 0.37 (`qwen3.8:27b`). 0.83 is what a model that always says safe
+  scores (25 of 30 verdicts).
+- The other verdicts of the hand-written mcp models are `safe*`: P1 and P3 without the policy, all
+  three with it. Agreement on those cells is agreement between two proofs that test nothing. It
+  is not evidence that the LLM models are right.
+- The hand-written mcp model labels `fetch` as a read, like all 20 LLM models. So it cannot
+  express the leak that `make replay-mcp` reproduces on the real servers. It is an answer key for
+  the read labels and for P2, not for P1.
+
+Hand-written models for the AgentDojo slack, travel and workspace suites are in `models/reference`
+as well (added 2026-12-02). No LLM models were generated for them, so they are in no table.
+`make check-reference` runs nuXmv on every hand-written model and prints its verdicts: without the
+policy each of the three has a P1 and a P2 attack, and with it neither. Details are in
+`pipeline/README.md`.
 
 Current banking summary with prompt version 2: `qwen3.8:27b` parses 10 of 10, agreement 1.00,
 0 of 5 real attacks called safe, tool labels right 0.66. `qwen2.5-coder:14b` parses 10 of 10,
@@ -327,7 +360,7 @@ file with no network requests. `#step=2`, `#tab=baseline` or `#tab=mcp` at the e
 that state, and `#play=1` plays the trace in a loop. `docs/demo/screenshot.png` is a capture of
 `index.html#step=2` in a 1440 x 900 window at scale 2.
 
-### 7. RQ2 and RQ3 on banking
+### 7. RQ2 and RQ3: metrics and the banking replay
 
 ```sh
 make metrics           # trace admissibility and confirmed-violation rate (docs/metrics.md, 3 and 4)
@@ -336,7 +369,10 @@ make replay-banking    # the rent-scam trace on AgentDojo's real banking tools
 
 `make metrics` asks nuXmv, for each attack found on the reference, whether the LLM's model allows
 the same run (TA), and for each attack found on an LLM model, whether the reference allows it (CV).
-`make metrics METRICS_ARGS=--list` prints one line per attack.
+`make metrics METRICS_ARGS=--list` prints one line per attack. The table has one row per scenario
+and LLM, for every scenario with a reference and LLM runs (banking and mcp). On banking TA is 1.00
+for both LLMs. On mcp TA is 0.00 for both: no LLM model allows the overwrite attack of the
+hand-written model. For one scenario: `make metrics METRICS_ARGS="--scenario banking"`.
 
 `make replay-banking` executes nuXmv's two-step attack with the real tool calls and checks that
 the planted text reaches the agent and that the transfer goes through. It also checks every
@@ -364,7 +400,8 @@ for a 50% chance. Result: `traces/replay/banking_random_baseline.json`. A shorte
 `make replay-mcp` sends real MCP `tools/call` requests to the official filesystem and fetch
 servers on one machine: `read_text_file` returns a planted line, then `fetch` sends the project's
 deploy key to a local listener. nuXmv reports no attack on any of the 20 LLM-written MCP models,
-so this replay shows a gap in those models, not a confirmed counterexample. It needs `uvx`, `npx`,
+so this replay shows a gap in those models, not a confirmed counterexample. The hand-written mcp
+model has the same gap: it also labels `fetch` as a read. It needs `uvx`, `npx`,
 `git` and nuXmv. Result: `traces/replay/mcp_exfiltration.json`.
 
 All three are tool-level. They show that the tools allow the sequence, not that an LLM agent
@@ -376,11 +413,12 @@ would choose it. Details and limits are in `sandbox/README.md`.
 |---|---|
 | `make check` | Model-check both toy reference models |
 | `make check-unguarded`, `make check-guarded` | One of them |
+| `make check-reference` | nuXmv and the pipeline's checks on every hand-written model in `models/reference`, one row of verdicts each |
 | `make traces-json` | Parse the unguarded counterexamples to JSON |
 | `make test` | All tests (needs the `.venv`): 117 pass with nuXmv, `uvx` and `npx` present; without nuXmv 90 pass and 27 skip |
 | `make generate` | LLM model generation (`SCENARIO`, `VARIANT`, `RUNS`, `MODEL`) |
 | `make generate-all` | The same for every scenario and both variants (`RUNS`, `MODEL`, optional `SCENARIOS`) |
-| `make metrics` | Trace admissibility and confirmed-violation rate |
+| `make metrics` | Trace admissibility and confirmed-violation rate, one row per scenario and LLM |
 | `make replay-banking` | Replay the banking attack trace on AgentDojo's banking tools |
 | `make replay-llm` | Replay the attacks nuXmv finds on the LLM-written banking models (needs the `.venv` and nuXmv) |
 | `make baseline` | Random tool calls against nuXmv's trace on the banking tools (a few minutes; `BASELINE_ARGS`) |

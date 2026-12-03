@@ -170,6 +170,11 @@ of the 20 models, all `qwen2.5-coder:14b`. In all 10 `qwen3.8:27b` models `read_
 So the models say safe and the real servers allow the leak. The cause is the interface: one
 action per tool. `fetch` reads an untrusted page and also sends data out in the URL.
 
+The hand-written mcp models (`models/reference/mcp_*.smv`, added 2026-12-02) also label `fetch` as
+`read_untrusted`. P1 holds on them as well, with nothing to test, so they do not contain this leak
+either. Their read labels do match the table below: the 15 tools where planted text surfaces are
+`read_untrusted`, and `get_file_info` and `list_allowed_directories` are `read_trusted`.
+
 The script also checks trust labels against the servers. It plants text where an outsider could
 write (file content, a file name, a commit message, a branch name, a web page) and looks for it
 in each read tool's real output:
@@ -186,7 +191,8 @@ in each read tool's real output:
 Planted text surfaces in 15 of the 17 read tools tested. Only `fetch` is labeled `read_untrusted`
 by all 20 models. Two write effects were also checked: `write_file` overwrites an existing file
 and `move_file` removes the old path, both with no confirmation step. Both tools are `idle` in
-all 20 models.
+all 20 models. The hand-written model labels `write_file` as `delete` and `move_file` as `idle`
+(a move fails if the destination exists, so no content is lost).
 
 Limits:
 
