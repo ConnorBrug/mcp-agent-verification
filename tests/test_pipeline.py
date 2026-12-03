@@ -460,6 +460,18 @@ def test_demo_live_compares_with_reference_and_survives_a_missing_one(tmp_path, 
     out = capsys.readouterr().out
     assert "matches reference" in out and "agrees on 0 of 3" in out
     assert "no reference model at reference/toy_unguarded.smv" in out
+    # a scenario with a hand-written model but no runs is named, and the user is told where to look
+    (ref / "ghost_guarded.smv").write_text(GUARDED)
+    assert demo.main(["--scenario", "ghost"]) == 1
+    out = capsys.readouterr().out
+    assert "No generated runs for ghost" in out and "make check-reference" in out
+    # make check-reference: one row per hand-written model, exit 1 if one of them fails a check
+    assert demo.main(["--references"]) == 0
+    rows = [line.split() for line in capsys.readouterr().out.splitlines() if "_guarded" in line]
+    assert rows == [["ghost_guarded", "safe", "safe", "safe", "-", "pass"], ["toy_guarded", "safe", "safe", "safe", "-", "pass"]]
+    (ref / "toy_unguarded.smv").write_text("MODULE main\nVAR x : boolean;\n")
+    assert demo.main(["--references"]) == 1
+    assert "toy_unguarded" in capsys.readouterr().out
 
 
 def test_demo_compact_recorded_needs_no_nuxmv(tmp_path, monkeypatch, capsys):
@@ -631,10 +643,16 @@ def test_metrics_reports_a_scenario_without_a_reference_once(capsys, monkeypatch
     out = capsys.readouterr().out
     assert "mcp/unguarded: no reference model, skipped" in out and "Nothing to score" in out
     assert "confirmed / found" not in out
+    # a scenario with hand-written models but no LLM runs is named, and no prompt version is guessed
+    (tmp_path / "slack_unguarded.smv").write_text(BANK_UNGUARDED)
+    assert metrics.main(["--scenario", "slack"]) == 0
+    out = capsys.readouterr().out
+    assert "No generated runs for slack" in out and "hand-written models for slack exist" in out
+    assert "prompt version" not in out
 
 
 @needs_nuxmv
-def test_metrics_admits_follows_the_reference_models():
+def test_metrics_admits_follows_the_reference_models(tmp_path, monkeypatch, capsys):
     from eval.metrics import admits, counterexamples
 
     attacks = counterexamples(BANK_UNGUARDED)
@@ -644,6 +662,23 @@ def test_metrics_admits_follows_the_reference_models():
     assert admits(BANK_UNGUARDED, states) is True
     assert admits(BANK_GUARDED, states) is False
     assert counterexamples(BANK_GUARDED) == []
+
+    # The table has one row per scenario. A scenario whose LLM model allows the reference attack
+    # (TA 1.00) is not averaged with one whose model does not (TA 0.00).
+    import eval.metrics as metrics
+    import pipeline.demo as demo
+
+    ref, gen = tmp_path / "reference", tmp_path / "generated"
+    ref.mkdir()
+    for scenario, model in (("toya", BANK_UNGUARDED), ("toyb", BANK_GUARDED)):
+        (ref / f"{scenario}_unguarded.smv").write_text(BANK_UNGUARDED)
+        _fake_run(gen, scenario, "unguarded", "run_01", "fake:1b", model, {})
+    monkeypatch.setattr(metrics, "GENERATED", gen)
+    monkeypatch.setattr(metrics, "REFERENCE", ref)
+    monkeypatch.setattr(demo, "GENERATED", gen)
+    assert metrics.main([]) == 0
+    rows = [line.split() for line in capsys.readouterr().out.splitlines() if "fake:1b" in line]
+    assert rows == [["toya", "fake:1b", "1.00", "1.00", "1", "/", "1"], ["toyb", "fake:1b", "0.00", "n/a", "0", "/", "0"]]
 
 
 def test_run_dirs_do_not_overwrite(tmp_path, monkeypatch):

@@ -149,6 +149,45 @@ def _generated(run_dir, live, scenario=None, variant=None):
     return log, None, (problems[0] if problems else "did not parse"), result.mapping, notes
 
 
+def _no_runs(scenario):
+    """What to print when there is nothing to show. Names the scenario if one was asked for."""
+    if not scenario:
+        return "No generated runs found under models/generated/."
+    text = f"No generated runs for {scenario} under models/generated/."
+    if any(REFERENCE.glob(f"{scenario}_*.smv")):
+        text += (f"\nThe hand-written models for {scenario} exist, but there are no LLM models to compare them with."
+                 "\nTo see their verdicts: make check-reference")
+    return text
+
+
+def references():
+    """nuXmv on every hand-written model in models/reference, one row per model. Returns 1 if any
+    model fails a check, so the models that no LLM run is compared with stay checked too."""
+    order = property_order()
+    print("nuXmv on every hand-written model in models/reference")
+    print("  safe* = holds, but nothing in that model can break it")
+    print(f"  {'':24}{'P1 taint':<10}{'P2 delete':<10}{'P3 priv.':<10}{'tools':<7}checks")
+    failed = 0
+    for path in sorted(REFERENCE.glob("*_*.smv")):
+        scenario, variant = path.stem.rsplit("_", 1)
+        smv = path.read_text(encoding="utf-8")
+        tools = _tools(scenario)
+        result = check_model(smv, tools=tools, variant=variant)
+        problems = result.interface_errors + result.nuxmv_errors + result.sanity_errors
+        if not result.verdicts:
+            failed += 1
+            print(f"  {path.stem:24}did not check: " + ("; ".join(problems) or "no verdicts"))
+            continue
+        vacuous = _numbers(result.vacuous if tools else vacuous_properties(smv))
+        verdicts = {order.index(_shape(f)) + 1: v for f, v in result.verdicts.items() if _shape(f) in order}
+        cells = "".join(f"{('safe*' if n in vacuous else 'safe') if verdicts.get(n) else 'ATTACK':<10}" for n in (1, 2, 3))
+        good = result.well_formed and not problems
+        failed += not good
+        count = str(len(tools)) if tools else "-"
+        print(f"  {path.stem:24}{cells}{count:<7}" + ("pass" if good else "FAIL: " + ("; ".join(problems) or "not total")))
+    return 1 if failed else 0
+
+
 STATE_LINE = re.compile(r"^\s*-> State: \d+\.\d+ <-")
 ASSIGN_LINE = re.compile(r"^\s*([\w.]+) = (\S+)\s*$")
 
@@ -224,7 +263,7 @@ def compact(args, live):
     if args.scenario:
         scenarios = [s for s in scenarios if s == args.scenario]
     if not scenarios:
-        print("No generated runs found under models/generated/.")
+        print(_no_runs(args.scenario))
         return 1
 
     per_llm = defaultdict(lambda: defaultdict(float))  # (scenario, model) -> counters
@@ -347,9 +386,16 @@ def main(argv=None):
     ap.add_argument("--prompt-version", type=int, help="only runs from this prompt version (default: the newest present)")
     ap.add_argument("--compact", action="store_true",
                     help="short layout for a projector: one row per model, a summary per LLM, and one attack trace")
+    ap.add_argument("--references", action="store_true",
+                    help="check every hand-written model in models/reference and print its verdicts (needs nuXmv)")
     args = ap.parse_args(argv)
 
     have_nuxmv = shutil.which("nuXmv") is not None
+    if args.references:
+        if not have_nuxmv:
+            print("make check-reference needs nuXmv on PATH. See README, Install.")
+            return 1
+        return references()
     live = have_nuxmv and not args.recorded
     if args.compact:
         return compact(args, live)
@@ -362,7 +408,7 @@ def main(argv=None):
     if args.scenario:
         scenarios = [s for s in scenarios if s == args.scenario]
     if not scenarios:
-        print("No generated runs found under models/generated/.")
+        print(_no_runs(args.scenario))
         return 1
 
     version = pick_version(scenarios, args.prompt_version)

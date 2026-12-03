@@ -34,6 +34,12 @@ check-banking-unguarded:
 check-banking-guarded:
 	$(call run_check,banking_guarded)
 
+# Every hand-written model in models/reference through the pipeline's own check (lint, nuXmv,
+# sanity checks): one row of verdicts per model. Writes nothing.
+.PHONY: check-reference
+check-reference:
+	@$(PYTHON) -m pipeline.demo --references
+
 # Parse the unguarded counterexamples into the JSON format the sandbox replay consumes.
 traces-json: check-unguarded
 	@$(PYTHON) eval/parse_trace.py $(TRACES)/agent_unguarded.out > $(TRACES)/agent_unguarded.json

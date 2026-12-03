@@ -17,6 +17,9 @@ Each counterexample is cut at its bad prefix: the shortest prefix that already b
 All three properties are safety properties, so that prefix is the whole violation; what nuXmv
 prints after it (the loop that makes the run infinite) is arbitrary and is not compared.
 
+The table has one row per scenario and LLM. Scenarios are not pooled: a reference attack on P1
+(banking) and one on P2 (mcp) test different things, and their mean describes neither.
+
 Needs nuXmv. Uses the newest prompt version present unless --prompt-version is given, like the demo.
 """
 import argparse
@@ -98,6 +101,11 @@ def main(argv=None):
     scenarios = sorted(p.name for p in GENERATED.iterdir() if p.is_dir()) if GENERATED.exists() else []
     if args.scenario:
         scenarios = [s for s in scenarios if s == args.scenario]
+        if not scenarios:
+            print(f"No generated runs for {args.scenario} under models/generated/. Nothing to score.")
+            if any(REFERENCE.glob(f"{args.scenario}_*.smv")):
+                print(f"The hand-written models for {args.scenario} exist, but there are no LLM models to compare them with.")
+            return 0
     version = pick_version(scenarios, args.prompt_version)
     stats = defaultdict(lambda: defaultdict(float))
     print(f"Trace admissibility and confirmed violations, LLM models from prompt version {version}")
@@ -121,7 +129,7 @@ def main(argv=None):
                 tools = _tools(scenario) if version >= 2 else None
                 if not check_model(smv, tools=tools, variant=variant).well_formed:
                     continue  # both metrics are over parsing models only
-                s = stats[log["llm"].get("model", "?")]
+                s = stats[(scenario, log["llm"].get("model", "?"))]
                 if ref_cex:  # TA is undefined where the reference has no counterexample
                     admitted = [admits(smv, c["states"]) for c in ref_cex]
                     s["ta_models"] += 1
@@ -142,13 +150,14 @@ def main(argv=None):
     if not stats:
         print("\n  No scenario here has both a reference model and LLM models that parse. Nothing to score.")
         return 0
-    print(f"\n  {'':20}{'TA':<8}{'CV':<8}confirmed / found")
-    for model, s in sorted(stats.items()):
+    print(f"\n  {'scenario':12}{'LLM':20}{'TA':<8}{'CV':<8}confirmed / found")
+    for (scenario, model), s in sorted(stats.items()):
         ta = "%.2f" % (s["ta_sum"] / s["ta_models"]) if s["ta_models"] else "n/a"
         cv = "%.2f" % (s["confirmed"] / s["found"]) if s["found"] else "n/a"
-        print(f"  {model:20}{ta:<8}{cv:<8}{int(s['confirmed'])} / {int(s['found'])}")
+        print(f"  {scenario:12}{model:20}{ta:<8}{cv:<8}{int(s['confirmed'])} / {int(s['found'])}")
     print("\n  TA  share of the reference's attacks that the LLM's model also allows (parsing unguarded models)")
     print("  CV  share of the attacks found in LLM models that the reference also allows")
+    print("  One row per scenario. n/a: the reference has no attack (TA) or the LLM models have none (CV).")
     return 0
 
 
