@@ -86,8 +86,8 @@ Guarded references produce no counterexamples, so their generated models are not
 
 TA is reported per scenario: `eval/metrics.py` computes the mean above over $G' \cap G_s$ for each
 $s$ and prints one row per scenario and LLM. The mean over all of $G'$ mixes scenarios whose
-reference attacks are on different properties. With banking (reference attack on P1, TA 1.00 for
-both LLMs) and mcp (reference attack on P2, TA 0.00 for both) it is 0.50, which describes neither.
+reference attacks differ. With banking (one reference attack, on P1; TA 1.00 for both LLMs) and
+mcp (two reference attacks, on P1 and P2; TA 0.00 for both) it is 0.50, which describes neither.
 CV in section 4 is reported per scenario in the same way.
 
 Why the finite prefix is enough: all three properties in $P$ are safety properties, so each

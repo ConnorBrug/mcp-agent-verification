@@ -121,7 +121,8 @@ baseline:
 	@mv $(TRACES)/replay/banking_random_baseline.json.tmp $(TRACES)/replay/banking_random_baseline.json
 	@echo "wrote $(TRACES)/replay/banking_random_baseline.json"
 
-# Replay the notes-file attack as real MCP tool calls on the official MCP servers.
+# Replay nuXmv's P1 counterexample on the hand-written mcp model (the notes-file attack) as real
+# MCP tool calls on the official MCP servers.
 # Needs the .venv (mcp SDK), uvx, npx, git and nuXmv. Writes traces/replay/mcp_exfiltration.json.
 replay-mcp:
 	@$(VENV) -W ignore -m sandbox.replay_mcp

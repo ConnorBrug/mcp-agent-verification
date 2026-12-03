@@ -91,7 +91,10 @@ Entry format:
   `traces/replay/`, the trace viewer (`pipeline/viewer.py`, `docs/demo/`), and test and README
   updates. Later the same day: README and metric text for the hand-written mcp, slack, travel and
   workspace models, one row per scenario in `eval/metrics.py`, and `make check-reference`. The
-  hand-written models in `models/reference/` were not written or edited by this tool. The files in `models/generated/` are output of the pipeline's LLMs, not of this tool.
+  hand-written models in `models/reference/` were not written or edited by this tool. One
+  exception: the `fetch` label in `models/reference/mcp_unguarded.smv` and `mcp_guarded.smv` was
+  changed with this tool after the replay result, decided by Connor Brugger. The files in
+  `models/generated/` are output of the pipeline's LLMs, not of this tool.
 - **Prompt summary:** Answer the milestone feedback: a poster built on the running example, real
   MCP tool calls, replay of the LLM-found attacks, and a random baseline.
 - **Human review:** Pending.

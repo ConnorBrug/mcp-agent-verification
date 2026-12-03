@@ -17,8 +17,8 @@ Each counterexample is cut at its bad prefix: the shortest prefix that already b
 All three properties are safety properties, so that prefix is the whole violation; what nuXmv
 prints after it (the loop that makes the run infinite) is arbitrary and is not compared.
 
-The table has one row per scenario and LLM. Scenarios are not pooled: a reference attack on P1
-(banking) and one on P2 (mcp) test different things, and their mean describes neither.
+The table has one row per scenario and LLM. Scenarios are not pooled: the reference attacks differ
+(one on P1 for banking; one on P1 and one on P2 for mcp), and a mean over both describes neither.
 
 Needs nuXmv. Uses the newest prompt version present unless --prompt-version is given, like the demo.
 """

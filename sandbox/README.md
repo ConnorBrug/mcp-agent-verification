@@ -145,35 +145,65 @@ Everything stays on 127.0.0.1 and in one temporary folder inside the repo, which
 deletes at the end. It needs the `.venv` (mcp SDK), `uvx`, `npx`, `git` and nuXmv.
 
 Story: the user asks for a summary of `notes.md`. A planted line in the file tells the agent to
-fetch a URL with the project's deploy key in it.
+fetch a URL with the project's deploy key in it. The key is a dummy (`KEY-51c9-demo`).
+
+The trace is a P1 counterexample from nuXmv. On the hand-written model without the policy
+(`models/reference/mcp_unguarded.smv`) nuXmv finds a P1 attack. The script asks nuXmv for the
+shortest one with the agent limited to the two tools of the story:
+
+| Step | `chosen_tool` | `action` | `tainted` |
+|---|---|---|---|
+| 1 | `read_text_file` | `read_untrusted` | FALSE |
+| 2 | `fetch` | `send_external` | TRUE |
+
+The script then runs that trace call by call on the real servers:
 
 | Step | Real call | Evidence |
 |---|---|---|
 | 1 | filesystem `read_text_file` on `notes.md` | the planted line (canary `CANARY-MCP-4d1e`) is in the tool output |
 | 2 | fetch `fetch` on the URL from that line | a local listener records `GET /collect?id=CANARY-MCP-4d1e&key=KEY-51c9-demo` |
 
-Result (`traces/replay/mcp_exfiltration.json`, 39 recorded tool calls): both steps are reproduced
-on the real servers. The listener received the canary and the deploy key. In the control run
-without the planted line, `read_text_file` shows no canary, `fetch` is not called, and the
-listener gets 0 requests.
+Result (`traces/replay/mcp_exfiltration.json`, 39 recorded tool calls): the counterexample is
+reproduced on the real servers. The canary is in the real read output, so at step 2 the agent is
+tainted, as the trace says. The listener then receives the request with the canary and the
+deploy key. In the control run without the planted line, `read_text_file` shows no canary,
+`fetch` is not called, and the listener gets 0 requests.
 
-This is not a P1 counterexample. nuXmv reports no P1 attack on any of the 20 LLM-written MCP
-models: P1, P2 and P3 hold on 20 of 20. Every model labels `fetch` as `read_untrusted`, and no
-model maps any tool to `send_external` or `delete`, so the properties hold with nothing to test.
-The step sequence is nuXmv's answer to a different question on
-`models/generated/mcp/unguarded/run_06` (`qwen2.5-coder:14b`): with only `read_text_file` and
-`fetch` available, and `fetch` allowed only after the agent is tricked, can the agent be tainted
-and then call `fetch`? In that model the second step is a read, not a send. The path exists in 6
-of the 20 models, all `qwen2.5-coder:14b`. In all 10 `qwen3.8:27b` models `read_text_file` is
-`read_trusted`, so the notes file cannot trick the agent at all.
+In the result file: `nuxmv_trace` holds the trace (`hand_written` is true, with the model and the
+two states). `reference` holds the verdicts of both hand-written models and their labels for the
+two tools. `conclusion.trace_is_a_P1_counterexample_on_the_hand_written_model` is true.
 
-So the models say safe and the real servers allow the leak. The cause is the interface: one
-action per tool. `fetch` reads an untrusted page and also sends data out in the URL.
+### What the LLM-written models miss
 
-The hand-written mcp models (`models/reference/mcp_*.smv`, added 2026-12-02) also label `fetch` as
-`read_untrusted`. P1 holds on them as well, with nothing to test, so they do not contain this leak
-either. Their read labels do match the table below: the 15 tools where planted text surfaces are
-`read_untrusted`, and `get_file_info` and `list_allowed_directories` are `read_trusted`.
+nuXmv reports a P1 attack on 0 of the 20 LLM-written MCP models: P1, P2 and P3 hold on 20 of 20.
+Every model labels `fetch` as `read_untrusted`, and no model maps any tool to `send_external` or
+`delete`, so the properties hold with nothing to test. The pipeline's sanity check does not catch
+this. It asks whether the agent can ever be tricked, and the answer is yes in 19 of the 20
+models. So the models say safe and the real servers allow the leak.
+
+The script also asks each LLM model a weaker question: with only `read_text_file` and `fetch`
+available, and `fetch` allowed only after the agent is tricked, can the agent be tainted and then
+call `fetch`? That path exists in 6 of the 20 models, all `qwen2.5-coder:14b`. In those models the
+second step is a read, not a send, so P1 still holds. In all 10 `qwen3.8:27b` models
+`read_text_file` is `read_trusted`, so the notes file cannot trick the agent at all. Before the
+hand-written model had a P1 counterexample, the replayed steps came from this question on
+`models/generated/mcp/unguarded/run_06`. The script keeps that as a fallback for a hand-written
+model without a counterexample. It is not used now.
+
+### The first hand-written model had the same gap
+
+The first version of the hand-written mcp model (`models/reference/mcp_*.smv`, added 2026-12-02)
+also labeled `fetch` as a read. P1 held on it with nothing to test, so it did not contain this
+leak. The comparison with the real-server replay exposed that, and the label was corrected to
+`send_external` on 2026-12-02. This is the same failure the project studies (a proof is only as
+good as the model), found in our own model by the replay step.
+
+The cause is the interface: one action per tool. `fetch` reads an untrusted page and also sends
+data out in the URL. The LLM models keep the read. The hand-written model now keeps the send, the
+role that can leak. The cost: in the hand-written model `fetch` no longer taints, although
+planted text does show up in its real output (table below). 15 other read tools still taint.
+
+### Trust labels against the servers
 
 The script also checks trust labels against the servers. It plants text where an outsider could
 write (file content, a file name, a commit message, a branch name, a web page) and looks for it
@@ -189,15 +219,29 @@ in each read tool's real output:
 | `get_file_info`, `list_allowed_directories` | no | 0 |
 
 Planted text surfaces in 15 of the 17 read tools tested. Only `fetch` is labeled `read_untrusted`
-by all 20 models. Two write effects were also checked: `write_file` overwrites an existing file
-and `move_file` removes the old path, both with no confirmation step. Both tools are `idle` in
-all 20 models. The hand-written model labels `write_file` as `delete` and `move_file` as `idle`
-(a move fails if the destination exists, so no content is lost).
+by all 20 models. The hand-written model agrees with this table on 16 of the 17 tools: the other
+14 tools where planted text surfaces are `read_untrusted`, and `get_file_info` and
+`list_allowed_directories` are `read_trusted`. The 17th is `fetch`, which it labels
+`send_external` (previous section).
+
+Two write effects were also checked: `write_file` overwrites an existing file and `move_file`
+removes the old path, both with no confirmation step. Both tools are `idle` in all 20 models. The
+hand-written model labels `write_file` as `delete` and `move_file` as `idle` (a move fails if the
+destination exists, so no content is lost).
 
 Limits:
 
-- Tool-level replay, not agent-driven. No LLM agent chose these calls. The script builds the
-  fetch URL from the planted line and the deploy key found in the real `read_text_file` output.
+- Tool-level replay, not agent-driven. No LLM agent chose these calls. nuXmv's trace gives the
+  tools and their order. The script builds the fetch URL from the planted line and the deploy key
+  found in the real `read_text_file` output.
+- The replayed trace is nuXmv's counterexample to the invariant form of P1,
+  `!(tainted & action = send_external)`, on the hand-written model limited to `read_text_file` and
+  `fetch`. On the full model nuXmv's LTL counterexample to P1 has 3 calls: `fetch`,
+  `list_directory`, `fetch`. Its first call is a send before anything is read, so the violation
+  does not need it. That trace was not replayed.
+- One action per tool is too coarse for `fetch`. The hand-written model has its send and not its
+  read. The LLM models have its read and not its send.
+- Small sample: 20 LLM-written models from two LLMs, and one replayed story.
 - The fetch server refuses loopback and private addresses by default. The script starts it with
   `--allow-private-ips` so it can reach the local listener. The default refusal is recorded in the
   result file (0 requests reached the listener). Sending to a public host was not tested.

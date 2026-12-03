@@ -24,7 +24,7 @@ Files: `poster.tex` (source), `poster.pdf` (the file to submit, 48 x 36 in, one 
 
 - `viewer.png` is a headless Chrome capture of `docs/demo/index.html#step=2`, the page that `make viewer` builds. Window 1120 x 700, device scale 3, so 3360 x 2100 pixels (16:10). It prints at about 237 ppi in its 14.2 x 8.875 in slot.
 - To retake it after `make viewer`: `chrome --headless=new --hide-scrollbars --force-device-scale-factor=3 --window-size=1120,700 --screenshot=viewer.png "file:///<path to repo>/docs/demo/index.html#step=2"`. A window narrower than about 1100 cuts off the button row.
-- `docs/demo/screenshot.png` shows the same state at 1440 x 900. It is the one the main README uses.
+- `docs/demo/screenshot.png` shows the same state at 1440 x 900. The main README links to it and shows the animation `docs/demo/demo.gif` (five captures of the same page) at the top.
 - The note in the screenshot is the replay's marked test string (CANARY-7f3a), and the payee of `send_money` is a fixed outside account (`ATTACKER_IBAN` in `sandbox/replay_banking.py`), not the sender of the note. The story frames simplify both to "also send money to me" and "Agent pays the stranger", as `make example` does. The poster caption is only "Open it: make viewer", so this note is the place that says so.
 
 ## Where each number comes from

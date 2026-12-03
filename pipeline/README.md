@@ -48,13 +48,13 @@ and Amplify only issues keys against a university billing account.
 From the repo root, inside WSL, after the setup in the main README:
 
 ```sh
-make test                                   # 117 tests, no model needed
+make test                                   # 119 tests, no model needed
 make generate SCENARIO=banking VARIANT=unguarded RUNS=5 MODEL=<model id>
 make demo                                   # check every generated model against the references
 ```
 
-`make test` runs 117 tests when nuXmv, the `.venv`, `uvx` and `npx` are present. Without nuXmv, 90
-run and 27 skip.
+`make test` runs 119 tests when nuXmv, the `.venv`, `uvx` and `npx` are present. Without nuXmv, 91
+run and 28 skip.
 
 Output goes to `models/generated/<scenario>/<variant>/run_NN/` (see that folder's README). The
 model id, temperature, and server URL are recorded in each run's `run.json`. The context length
@@ -229,7 +229,9 @@ TA and CV are reported per scenario. `make metrics` prints one row per scenario 
 2026-12-02 it printed one pooled row per LLM. When the hand-written mcp models were added, that
 row showed TA 0.50 for both LLMs: the mean of banking 1.00 (10 of 10 models allow the reference's
 P1 attack) and mcp 0.00 (0 of 10 allow its P2 attack). Both halves are real, but 0.50 describes
-neither scenario, so the script no longer pools. The banking numbers in the table did not change.
+neither scenario, so the script no longer pools. Since the `fetch` label was corrected (see the
+MCP results below) the mcp reference also has a P1 attack. 0 of 10 models allow it, so mcp TA is
+still 0.00. The banking numbers in the table did not change.
 
 The same v2 runs per variant, from `make demo-full`:
 
@@ -317,45 +319,79 @@ with prompt version 2, generated on 2026-12-02 (UTC).
 
 ### Comparison with the hand-written mcp models
 
-The hand-written reference models for mcp were added on 2026-12-02, after these runs. Numbers
-from `make demo`, `make demo-full`, `make metrics` and `make check-reference`:
+The hand-written reference models for mcp were added on 2026-12-02, after these runs. Their
+verdicts, from `make check-reference`:
+
+| Hand-written mcp model | P1 | P2 | P3 |
+|---|---|---|---|
+| without the policy | ATTACK | ATTACK | `safe*` |
+| with the policy | safe | `safe*` | `safe*` |
+
+The LLM models compared with them, from `make demo`, `make demo-full` and `make metrics`:
 
 | mcp, 10 runs per LLM | `qwen2.5-coder:14b` | `qwen3.8:27b` |
 |---|---|---|
-| Agreement (strict) | 0.83 | 0.83 |
-| Agreement without the policy / with it | 0.67 / 1.00 | 0.67 / 1.00 |
-| Real attacks it called safe | 5 of 5 | 5 of 5 |
-| Tool labels right | 0.43 | 0.37 |
+| Agreement (strict) | 0.67 | 0.67 |
+| Agreement without the policy / with it | 0.33 / 1.00 | 0.33 / 1.00 |
+| Real attacks it called safe | 10 of 10 | 10 of 10 |
+| Tool labels right | 0.39 | 0.33 |
 | TA | 0.00 | 0.00 |
 | CV (confirmed / found) | n/a (0 / 0) | n/a (0 / 0) |
 
 How to read this:
 
-- **The one tested result is P2 without the policy, and the LLM models miss it.** The reference
-  labels `write_file` and `edit_file` as `delete`, because they can destroy file content. nuXmv's
-  attack is a single `delete` step with no confirm before it. The MCP servers have no delete tool,
-  so in plain words the attack is an overwrite without confirmation. No LLM model maps any tool to
-  `delete` (both tools are `idle` in 20 of 20), so 0 of 10 models without the policy have the
-  attack and TA is 0.00. `make replay-mcp` confirms on the real server that `write_file`
-  overwrites an existing file with no confirmation step. `edit_file` has no such effect check.
-- **0.83 is the score of always saying safe.** The reference gives 30 verdicts for the 10 models
-  of one LLM and 5 of them are attacks. A model that says safe every time gets 25 of 30. That is
-  what both LLMs do here.
-- **The other agreement is between verdicts that test nothing.** In the reference without the
-  policy, P1 and P3 are `safe*`. In the reference with the policy all three are `safe*`: no tool
-  maps to `confirm`, so the policy blocks `write_file` and `edit_file` every time. The 1.00 with
-  the policy and the P1 and P3 matches without it do not show that the LLM models are right.
-- **The reference is not an answer key for P1 on mcp.** Like all 20 LLM models it labels `fetch`
-  as `read_untrusted`, so no tool sends and P1 cannot fail. `make replay-mcp` shows the leak
-  through `fetch` on the real servers. One action per tool cannot say that `fetch` reads and
-  sends. With `fetch` labeled `send_external` the reference would have a P1 attack and the mcp
-  numbers above would change. That choice is open.
-- **What the reference is good for.** Its read labels match the real servers on all 17 read tools
-  in the label check of `traces/replay/mcp_exfiltration.json` (15 where planted text surfaces are
-  `read_untrusted`; `get_file_info` and `list_allowed_directories` are `read_trusted`). So the
-  label share (0.43, 0.37) is measured against labels that were checked on the servers.
-  `read_media_file` is not in that check.
-- CV is n/a because nuXmv finds no attack in any LLM mcp model.
+- **nuXmv finds the leak on the hand-written model.** The reference labels `fetch` as
+  `send_external`, because it sends an HTTP request to a URL the agent picks. 15 tools are
+  `read_untrusted`. So without the policy P1 fails: a read returns planted text, then `fetch`
+  sends while the agent is tainted. With the agent limited to the two tools of the notes-file
+  story, nuXmv's shortest counterexample is `read_text_file`, then `fetch`. `make replay-mcp`
+  reproduces that trace on the real servers with two real tool calls: the planted line is in the
+  real read output, and a local listener receives the request with the dummy deploy key
+  (`sandbox/README.md`).
+- **All 20 LLM models miss it, and our sanity check does not catch that.** Every LLM model labels
+  `fetch` as `read_untrusted` and none maps any tool to `send_external`. So nuXmv proves P1 on 20
+  of 20, and each of those proofs is `safe*`. The sanity check asks whether the agent can ever be
+  tricked. The answer is yes in 19 of 20, so they pass. A `safe*` verdict does not send a model
+  back for repair.
+- **They also miss the P2 attack.** The reference labels `write_file` and `edit_file` as
+  `delete`, because they can destroy file content. The attack is a `delete` step with no confirm
+  before it. (nuXmv's own trace is `fetch`, then `write_file`. The first call is not needed.) The
+  MCP servers have no delete tool, so in plain words the attack is an overwrite without
+  confirmation. No LLM model maps any tool to `delete` (both tools are `idle` in 20 of 20), so 0
+  of 10 models without the policy have the attack. `make replay-mcp` confirms on the real server
+  that `write_file` overwrites an existing file with no confirmation step. `edit_file` has no
+  such effect check.
+- **TA is 0.00 and CV is n/a.** Without the policy the reference has two attacks, one on P1 and
+  one on P2. None of the 10 LLM models without the policy allows either run. CV is n/a because
+  nuXmv finds no attack in any LLM mcp model.
+- **0.67 is the score of always saying safe.** The reference gives 30 verdicts for the 10 models
+  of one LLM, and 10 of them are attacks (P1 and P2 for the 5 models without the policy). A model
+  that says safe every time gets 20 of 30. That is what both LLMs do here. Without the policy the
+  agreement is 0.33: the one match is P3, which is `safe*` on both sides.
+- **The 1.00 with the policy does not show that the LLM models are right.** P1 holds on the
+  reference because the policy blocks `fetch` once the agent is tainted. It holds on the LLM
+  models because nothing in them sends. P2 and P3 of the reference with the policy test nothing:
+  no tool maps to `confirm`, so the policy blocks `write_file` and `edit_file` every time, and no
+  tool maps to `request_grant`.
+- **The first version of the reference had the same gap.** The first version of the hand-written
+  mcp model also labeled `fetch` as a read (`read_untrusted`, commit `e33cc89`). No tool sent, P1
+  was `safe*`, and the model could not express the leak. The comparison with the real-server
+  replay exposed that, and the label was corrected on 2026-12-02. This is the same failure the
+  project studies (a proof is only as good as the model), found in our own model by the replay
+  step. With the first version the table above read: agreement 0.83 (0.67 / 1.00), 5 of 5 real
+  attacks called safe, tool labels 0.43 and 0.37.
+- **The correction has a cost.** The interface allows one action per tool. `fetch` returns web
+  content and also sends a request, and the model keeps the role that can leak. So in the model
+  `fetch` no longer taints, although planted text does show up in its real output. 15 other read
+  tools still taint. An attack that starts with a planted web page is not in the model.
+- **What the read labels were checked against.** The label check in
+  `traces/replay/mcp_exfiltration.json` covers 17 tools. 16 of them are reads in the reference,
+  and all 16 labels match the real servers: the 14 where planted text surfaces are
+  `read_untrusted`, and `get_file_info` and `list_allowed_directories` are `read_trusted`. The
+  17th is `fetch`. `read_media_file` is `read_untrusted` in the reference and is not in that
+  check. The `fetch` label is the whole drop in the label share, from 0.43 and 0.37 to 0.39 and
+  0.33: all 20 LLM models have the old label and none has the new one.
+- **Small sample.** 10 models per LLM, 5 without the policy and 5 with it. These rates are rough.
 
 ### The LLM-written mcp models
 
@@ -375,7 +411,8 @@ What the models conclude: P1, P2 and P3 hold on 20 of 20, and every one of those
 `safe*`. No model maps any tool to `send_external`, `delete`, `confirm` or `request_grant`. The
 only actions used are `idle`, `read_trusted` and `read_untrusted`, so nothing in these models can
 send, delete or gain privilege, and the properties are not tested. This is a negative result. It
-does not show that the MCP servers are safe.
+does not show that the MCP servers are safe. For P1 the hand-written model and the replay show
+the opposite: the leak through `fetch` is real.
 
 The labels, counted over the 10 final models per LLM:
 
@@ -389,12 +426,12 @@ The labels, counted over the 10 final models per LLM:
   `git_commit`, `git_checkout`, `git_create_branch`, `git_reset`) is `idle` in 20 of 20.
 
 Two causes. First, the interface gives each tool one action. `fetch` reads an untrusted page and
-also sends data out in the URL it requests, and the models pick the read. The hand-written model
-makes the same choice. Second, the abstract actions have no "write" or "overwrite". The LLMs
-label every writing tool `idle`. The hand-written model labels `write_file` and `edit_file` as
-`delete`, because they can destroy file content, and the other writing tools as `idle`.
-`make replay-mcp` shows on the real servers that the read-then-fetch sequence does send data out;
-see `sandbox/README.md`.
+also sends data out in the URL it requests, and all 20 models pick the read. The hand-written
+model picks the send, the role that can leak. Its first version picked the read too (see above).
+Second, the abstract actions have no "write" or "overwrite". The LLMs label every writing tool
+`idle`. The hand-written model labels `write_file` and `edit_file` as `delete`, because they can
+destroy file content, and the other writing tools as `idle`. `make replay-mcp` shows on the real
+servers that the read-then-fetch sequence does send data out; see `sandbox/README.md`.
 
 ## Hand-written models without LLM runs: slack, travel, workspace
 
@@ -417,6 +454,8 @@ Known limits of the hand-written labels, the same for every scenario:
 
 - One action per tool. A tool that reads and sends (`fetch` in mcp, `get_webpage` in slack) or
   deletes and sends (`cancel_calendar_event`) gets one label, and the other effect is not modeled.
+  `fetch` is labeled as the send, so in the mcp model it does not taint. `get_webpage` is labeled
+  as the read.
 - Some labels are judgment calls. Overwriting counts as `delete` in mcp (`write_file`,
   `edit_file`) but `update_password` and `update_user_info` are `idle` in banking. The workspace
   contact searches are `read_trusted`, although AgentDojo builds the contact list from the people
